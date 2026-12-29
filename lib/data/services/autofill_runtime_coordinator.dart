@@ -383,7 +383,7 @@ class AutofillRuntimeCoordinator {
 
   /// 保险库解锁成功后调用（不阻塞解锁 UI）：同步最小索引、Passkey、可选 VaultKey。
   Future<void> onVaultUnlocked() async {
-    if (_disposed) return;
+    if (_disposed || platform == TargetPlatform.android) return;
     await Future.wait([_syncMinimalIndex(), _syncPasskeys()]);
     final key = await vaultKeyProvider?.call();
     if (key != null && key.isNotEmpty) {
