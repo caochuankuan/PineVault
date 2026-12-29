@@ -186,13 +186,14 @@ class _VaultHomeScreenState extends State<VaultHomeScreen>
                     active: _autofillEnabled && _autofillBackgroundAllowed,
                   ),
                 ),
-              PopupMenuItem(
-                value: _VaultMenuAction.autofillSettings,
-                child: const _MenuRow(
-                  icon: Icons.tune_outlined,
-                  label: '自动填充与通行密钥设置',
+              if (!NativeAutofillService.isSupported)
+                PopupMenuItem(
+                  value: _VaultMenuAction.autofillSettings,
+                  child: const _MenuRow(
+                    icon: Icons.tune_outlined,
+                    label: '自动填充与通行密钥设置',
+                  ),
                 ),
-              ),
               const PopupMenuDivider(),
               PopupMenuItem(
                 value: _VaultMenuAction.multiSelect,
