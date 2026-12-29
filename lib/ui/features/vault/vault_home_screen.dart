@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../data/models/kdbx_transfer_data.dart';
+import '../../../data/services/autofill_runtime_coordinator.dart';
 import '../../../data/services/native_autofill_service.dart';
 import '../../../data/services/totp_service.dart';
 import '../../../domain/models/totp_config.dart';
@@ -17,6 +18,7 @@ import '../../../domain/models/vault_item.dart';
 import '../../../domain/models/vault_group.dart';
 import '../../core/vault_brand.dart';
 import '../../core/app_feedback.dart';
+import '../settings/autofill_settings_section.dart';
 import '../settings/change_master_password_dialog.dart';
 import '../settings/device_unlock_sheet.dart';
 import '../settings/sync_history_screen.dart';
@@ -184,6 +186,13 @@ class _VaultHomeScreenState extends State<VaultHomeScreen>
                     active: _autofillEnabled && _autofillBackgroundAllowed,
                   ),
                 ),
+              PopupMenuItem(
+                value: _VaultMenuAction.autofillSettings,
+                child: const _MenuRow(
+                  icon: Icons.tune_outlined,
+                  label: '自动填充与通行密钥设置',
+                ),
+              ),
               const PopupMenuDivider(),
               PopupMenuItem(
                 value: _VaultMenuAction.multiSelect,
@@ -474,6 +483,7 @@ enum _VaultMenuAction {
   changeMasterPassword,
   deviceUnlock,
   autofill,
+  autofillSettings,
   importKdbx,
   exportKdbx,
   multiSelect,
@@ -550,6 +560,37 @@ Future<void> _handleMenu(BuildContext context, _VaultMenuAction action) async {
       );
     case _VaultMenuAction.autofill:
       break;
+    case _VaultMenuAction.autofillSettings:
+      final coordinator = context.read<AutofillRuntimeCoordinator?>();
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => Scaffold(
+            appBar: AppBar(title: const Text('自动填充与通行密钥')),
+            body: SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: AutofillSettingsSection.buildEntry(
+                  onOpenSystemSettings: coordinator?.openSystemSettings,
+                  onSyncAutofillData: coordinator?.resyncAndSyncIndex,
+                  onToggleAutoType: coordinator == null
+                      ? null
+                      : (enabled) async {
+                          await coordinator.toggleAutoType(enabled);
+                        },
+                  autoTypeEnabled: coordinator?.autoTypeEnabled,
+                  onCheckBrowserBridgeStatus:
+                      coordinator?.checkBrowserBridgeStatus,
+                  onGetLastBridgeActivity: coordinator == null
+                      ? null
+                      : () => coordinator.lastBrowserBridgeActivityAt,
+                  fallbackService: coordinator?.fallbackService,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
     case _VaultMenuAction.importKdbx:
       await _importKdbx(context, viewModel);
     case _VaultMenuAction.exportKdbx:

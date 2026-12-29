@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:sodium_libs/sodium_libs_sumo.dart';
 
 import '../data/repositories/vault_repository.dart';
 import '../data/repositories/backup_repository.dart';
 import '../data/repositories/webdav_repository.dart';
 import '../data/serialization/vault_codec.dart';
+import '../data/services/autofill_runtime_coordinator.dart';
 import '../data/services/crypto_service.dart';
 import '../data/services/backup_state_service.dart';
 import '../data/services/local_backup_service.dart';
@@ -14,6 +17,7 @@ import '../data/services/sync_history_service.dart';
 import '../data/services/vault_file_service.dart';
 import '../data/services/webdav_credential_store.dart';
 import '../data/services/webdav_service.dart';
+import '../domain/models/totp_config.dart';
 import '../domain/use_cases/restore_vault_use_case.dart';
 import '../domain/use_cases/sync_vault_use_case.dart';
 import '../domain/use_cases/vault_merge_service.dart';
@@ -26,11 +30,15 @@ class AppDependencies {
     required this.vaultViewModel,
     required this.webDavSettingsViewModel,
     required this.backupViewModel,
+    required this.autofillCoordinator,
   });
 
   final VaultViewModel vaultViewModel;
   final WebDavSettingsViewModel webDavSettingsViewModel;
   final BackupViewModel backupViewModel;
+
+  /// 自动填充 / Passkey / 桌面 IPC / Auto-Type 运行时编排器。
+  final AutofillRuntimeCoordinator autofillCoordinator;
 
   static Future<AppDependencies> create({bool enableVaultSync = true}) async {
     final sodium = await SodiumSumoInit.init();
@@ -72,6 +80,47 @@ class AppDependencies {
       syncHistoryService: SyncHistoryService(),
       enableVaultSync: enableVaultSync,
     );
+    final autofillCoordinator = AutofillRuntimeCoordinator(
+      lookupItems: () => repository.vault?.items ?? const [],
+      isUnlocked: () => vaultViewModel.state == VaultAppState.unlocked,
+      onRequestDeviceUnlock: () => vaultViewModel.unlockWithDevice(),
+      vaultKeyProvider: () {
+        final bytes = repository.exportSessionVaultKeyBytes();
+        if (bytes == null) return null;
+        try {
+          return base64Encode(bytes);
+        } finally {
+          for (var i = 0; i < bytes.length; i++) {
+            bytes[i] = 0;
+          }
+        }
+      },
+      vaultFileBase64Provider: () {
+        try {
+          return base64Encode(utf8.encode(repository.exportEncryptedVault()));
+        } catch (_) {
+          return null;
+        }
+      },
+      onSaveCredential: (record) async {
+        await repository.upsert(
+          existing: null,
+          groupId: 'default',
+          title: record.title,
+          username: record.username,
+          password: record.password,
+          url: record.urls.isNotEmpty ? record.urls.first : '',
+          notes: record.notes,
+          tags: record.tags,
+          totp: record.totpSecret == null || record.totpSecret!.isEmpty
+              ? null
+              : TotpConfig(secret: record.totpSecret!),
+          favorite: false,
+        );
+        return true;
+      },
+    );
+
     return AppDependencies._(
       vaultViewModel: vaultViewModel,
       webDavSettingsViewModel: WebDavSettingsViewModel(
@@ -82,6 +131,7 @@ class AppDependencies {
         repository: backupRepository,
         vaultViewModel: vaultViewModel,
       ),
+      autofillCoordinator: autofillCoordinator,
     );
   }
 }

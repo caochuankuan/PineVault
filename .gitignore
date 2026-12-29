@@ -66,3 +66,24 @@ key.properties
 vault.tmp
 sync-*.json
 sync-*.json.tmp
+
+# Repo-shipped test fixtures must stay tracked despite the *.pvlt rule above
+!test/fixtures/*.pvlt
+!native/**/*.pvlt
+
+# Rust/Cargo build outputs
+native/pinevault_core/target/
+native/browser_host/target/
+tool/passkey_credential_id_test/target/
+
+# Gradle build outputs
+/android/build/
+
+# Xcode user state and derived data
+*.xcuserstate
+**/xcuserdata/
+**/DerivedData/
+
+# NOTE: android/app/src/main/jniLibs/ is intentionally NOT ignored: the prebuilt
+# Rust cdylibs (libpinevault_core.so) shipped there are required for the APK to
+# load the native vault core at runtime (self-contained delivery).

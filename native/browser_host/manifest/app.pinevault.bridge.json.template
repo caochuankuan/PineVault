@@ -1,0 +1,9 @@
+{
+  "name": "app.pinevault.bridge",
+  "description": "PineVault 松匣本地密码库浏览器桥接 Host（stdio Native Messaging）。",
+  "type": "stdio",
+  "path": "{{HOST_PATH}}",
+  "allowed_origins": [
+    "chrome-extension://{{EXTENSION_ID}}/"
+  ]
+}

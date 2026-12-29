@@ -1,0 +1,84 @@
+/*
+ * content.css — PineVault 内容脚本配套样式。
+ *
+ * 说明：
+ *  - 内联菜单与 toast 使用 closed Shadow DOM，样式在脚本内联 <style> 中定义，
+ *    避免页面 CSS 污染；本文件提供 light DOM 元素（不安全提示横幅）的样式，
+ *    以及 shadow 内组件的兜底基础样式。
+ *  - 所有选择器均以 .pv- 前缀限定，不影响宿主页面原有样式。
+ */
+
+/* ---------------------------------------------------------------------------
+ * 不安全 HTTP 提示横幅（light DOM，可关闭）
+ * ------------------------------------------------------------------------ */
+.pv-warning-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2147483646;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: #fdf3e7;
+  color: #8a5a14;
+  border-bottom: 1px solid #f0d9b5;
+  font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Microsoft YaHei", sans-serif;
+  box-sizing: border-box;
+}
+
+.pv-warning-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.pv-warning-close {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #8a5a14;
+  font-size: 16px;
+  line-height: 24px;
+  cursor: pointer;
+}
+
+.pv-warning-close:hover {
+  background: rgba(138, 90, 20, 0.12);
+}
+
+/* ---------------------------------------------------------------------------
+ * 浮层 / Toast 宿主（light DOM 占位；实际样式位于 shadow root 内联样式）
+ * ------------------------------------------------------------------------ */
+.pv-inline-menu-host,
+.pv-toast-host {
+  all: initial;
+  position: fixed;
+  z-index: 2147483647;
+}
+
+/* 兜底 toast（若 shadow 内联样式不可用时生效） */
+.pv-toast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 48px;
+  z-index: 2147483647;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Microsoft YaHei", sans-serif;
+  color: #fff;
+  background: rgba(31, 35, 41, 0.92);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.25);
+  max-width: 70vw;
+  text-align: center;
+}
+
+.pv-toast.pv-warn { background: rgba(180, 100, 20, 0.95); }
+.pv-toast.pv-error { background: rgba(180, 40, 40, 0.95); }

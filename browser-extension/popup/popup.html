@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>松匣 PineVault</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="brand">
+      <span class="brand-logo" aria-hidden="true"></span>
+      <span class="brand-name">松匣 PineVault</span>
+    </div>
+    <span id="statusBadge" class="badge badge-muted">未连接</span>
+  </header>
+
+  <section id="lockedPanel" class="locked-panel">
+    <p class="locked-title">松匣密码库未解锁</p>
+    <p class="locked-desc">点击下方「解锁」并通过 Touch ID 验证，无需打开松匣主 App</p>
+    <button id="unlockBtn" class="btn btn-primary" type="button">解锁</button>
+    <button id="retryBtn" class="btn btn-secondary" type="button">刷新状态</button>
+  </section>
+
+  <section id="listPanel" class="list-panel hidden">
+    <div class="search-row">
+      <input id="searchInput" type="search" placeholder="搜索凭据（当前站点排前）" autocomplete="off" spellcheck="false">
+    </div>
+    <ul id="entryList" class="entry-list" aria-label="凭据列表"></ul>
+    <p id="emptyHint" class="empty-hint hidden">没有匹配的凭据</p>
+  </section>
+
+  <footer class="settings">
+    <label class="switch-row">
+      <span class="switch-label">右键菜单</span>
+      <input type="checkbox" id="toggleMenu" class="switch" checked>
+    </label>
+    <label class="switch-row">
+      <span class="switch-label">保存提示</span>
+      <input type="checkbox" id="toggleSave" class="switch" checked>
+    </label>
+  </footer>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

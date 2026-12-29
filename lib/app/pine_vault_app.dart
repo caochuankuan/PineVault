@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/services/autofill_runtime_coordinator.dart';
 import '../ui/features/onboarding/setup_screen.dart';
 import '../ui/features/backup/backup_view_model.dart';
 import '../ui/features/settings/webdav_settings_view_model.dart';
@@ -17,12 +18,14 @@ class PineVaultApp extends StatefulWidget {
     required this.vaultViewModel,
     required this.webDavSettingsViewModel,
     required this.backupViewModel,
+    this.autofillCoordinator,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
   final VaultViewModel vaultViewModel;
   final WebDavSettingsViewModel webDavSettingsViewModel;
   final BackupViewModel backupViewModel;
+  final AutofillRuntimeCoordinator? autofillCoordinator;
   final DateTime Function() _now;
 
   @override
@@ -46,6 +49,7 @@ class _PineVaultAppState extends State<PineVaultApp>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _backgroundLockTimer?.cancel();
+    unawaited(widget.autofillCoordinator?.dispose());
     super.dispose();
   }
 
@@ -121,6 +125,9 @@ class _PineVaultAppState extends State<PineVaultApp>
         ChangeNotifierProvider.value(value: widget.vaultViewModel),
         ChangeNotifierProvider.value(value: widget.webDavSettingsViewModel),
         ChangeNotifierProvider.value(value: widget.backupViewModel),
+        Provider<AutofillRuntimeCoordinator?>.value(
+          value: widget.autofillCoordinator,
+        ),
       ],
       child: MaterialApp(
         title: '松匣',

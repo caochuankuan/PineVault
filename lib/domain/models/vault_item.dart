@@ -1,3 +1,4 @@
+import 'passkey_credential.dart';
 import 'totp_config.dart';
 
 enum VaultItemType { login, secureNote }
@@ -14,6 +15,7 @@ class VaultItem {
     required this.notes,
     this.tags = const [],
     this.totp,
+    this.passkeys = const [],
     required this.favorite,
     required this.createdAt,
     required this.updatedAt,
@@ -30,6 +32,7 @@ class VaultItem {
   final String notes;
   final List<String> tags;
   final TotpConfig? totp;
+  final List<PasskeyCredential> passkeys;
   final bool favorite;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -51,6 +54,11 @@ class VaultItem {
       totp: json['totp'] == null
           ? null
           : TotpConfig.fromJson(json['totp'] as Map<String, dynamic>),
+      passkeys: List.unmodifiable(
+        (json['passkeys'] as List<dynamic>? ?? const [])
+            .map((entry) => PasskeyCredential.fromJson(entry as Map<String, dynamic>))
+            .toList(growable: false),
+      ),
       favorite: json['favorite'] as bool,
       createdAt: DateTime.parse(json['createdAt'] as String),
       updatedAt: DateTime.parse(json['updatedAt'] as String),
@@ -69,6 +77,8 @@ class VaultItem {
     'notes': notes,
     'tags': tags,
     if (totp case final value?) 'totp': value.toJson(),
+    if (passkeys.isNotEmpty)
+      'passkeys': passkeys.map((entry) => entry.toJson()).toList(growable: false),
     'favorite': favorite,
     'createdAt': createdAt.toUtc().toIso8601String(),
     'updatedAt': updatedAt.toUtc().toIso8601String(),
@@ -85,6 +95,8 @@ class VaultItem {
     List<String>? tags,
     TotpConfig? totp,
     bool clearTotp = false,
+    List<PasskeyCredential>? passkeys,
+    bool clearPasskeys = false,
     bool? favorite,
     DateTime? updatedAt,
     int? revision,
@@ -100,6 +112,9 @@ class VaultItem {
       notes: notes ?? this.notes,
       tags: List.unmodifiable(tags ?? this.tags),
       totp: clearTotp ? null : totp ?? this.totp,
+      passkeys: List.unmodifiable(
+        clearPasskeys ? const [] : passkeys ?? this.passkeys,
+      ),
       favorite: favorite ?? this.favorite,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,

@@ -1,0 +1,44 @@
+[package]
+name = "pinevault_browser_host"
+version = "0.1.0"
+edition = "2021"
+description = "PineVault native messaging host: bridges the browser extension over stdio frames to the local Flutter app IPC service (UDS / loopback TCP / Windows named pipe)."
+license = "MIT"
+readme = "README.md"
+
+# 独立 crate，不依赖仓库根工作区；rlib 供单元 / 集成测试使用，binary 供浏览器原生消息调用。
+[lib]
+name = "pinevault_browser_host"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pinevault-native-host"
+path = "src/main.rs"
+
+[dependencies]
+# 未直接 use serde（仅 serde_json 的 Value / json! 宏），故不直接声明 serde；
+# 序列化派生只用 std 内置 derive。
+serde_json = "1"
+sha2 = "0.10"
+hmac = "0.12"
+base64 = "0.22"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+pinevault_core = { path = "../pinevault_core" }
+sha1 = "0.10"
+sha2 = "0.10"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_System_Pipes",
+    "Win32_Storage_FileSystem",
+    "Win32_Security",
+    # ReadFile/WriteFile 在 windows-sys 0.59 中归属 Win32_Storage_FileSystem 模块，
+    # 但由 Win32_System_IO 特性门控，缺它会报 unresolved import。
+    "Win32_System_IO",
+] }
+
+[profile.release]
+opt-level = 3
+panic = "unwind"

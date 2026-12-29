@@ -1,0 +1,8 @@
+{
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "description": "PineVault 松匣浏览器扩展（仅用于 Node 下运行 node:test 单测；浏览器 manifest 不受本文件 type 字段影响，content-script.js 仍以经典脚本注入）"
+}

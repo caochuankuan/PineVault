@@ -201,6 +201,7 @@ class VaultMergeService {
       notes: item.notes,
       tags: item.tags,
       totp: item.totp,
+      passkeys: item.passkeys,
       favorite: item.favorite,
       createdAt: now,
       updatedAt: now,

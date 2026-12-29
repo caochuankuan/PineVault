@@ -1,0 +1,46 @@
+[package]
+name = "pinevault_core"
+version = "0.1.0"
+edition = "2021"
+description = "PineVault shared native decrypt core: Rust library exposing a stable C ABI consumed by Swift/Flutter."
+license = "MIT"
+readme = "README.md"
+
+[lib]
+# staticlib: linked into the Swift/Flutter app; rlib: usable as an internal Rust dependency;
+# cdylib: Android JNI shared object (libpinevault_core.so) loaded by the credential provider process.
+crate-type = ["staticlib", "rlib", "cdylib"]
+
+[dependencies]
+# Password hashing (Argon2id v0x13), matches the Dart/sodium side `argon2id13`.
+argon2 = "0.5"
+# XChaCha20-Poly1305 AEAD (libsodium `crypto_aead_xchacha20poly1305_ietf` compatible layout).
+chacha20poly1305 = "0.10"
+# Serialization of the vault JSON model and the FFI response payloads.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Base64 codec for envelope fields (nonce / ciphertext / vault key).
+base64 = "0.22"
+# CSPRNG for handle ids and self-test vectors.
+rand = "0.8"
+# Typed core errors mapped to the `{"ok":false,"error":"..."}` FFI envelope.
+thiserror = "2"
+# CBOR is reserved for future compact payloads; not used by the current JSON envelope.
+ciborium = "0.2"
+# P-256 / ECDSA used by the passkey assertion module.
+p256 = "0.13"
+sha2 = "0.10"
+hmac = "0.12"
+
+[profile.release]
+opt-level = 3
+# Keep the unwind strategy so `std::panic::catch_unwind` at the FFI boundary can
+# convert a Rust panic into an `{"ok":false,"error":"..."}` JSON response.
+# Do NOT switch to `panic = "abort"`: an abort inside an `extern "C"` export
+# would terminate the whole host process (Swift/JVM/Flutter) instead of being
+# contained at the boundary.
+panic = "unwind"
+# Release arithmetic overflow stays at Rust's release default (wrapping); the
+# crypto/parsing paths validate all lengths explicitly, so no checked-overflow
+# requirement is imposed here.
+overflow-checks = false

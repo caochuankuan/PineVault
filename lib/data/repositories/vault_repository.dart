@@ -270,6 +270,14 @@ class VaultRepository {
     return key.extractBytes();
   }
 
+  /// 当前会话 VaultKey 的原始字节副本（供设备保护存储 / 原生自动填充桥同步）。
+  /// 锁定时返回 null；调用方应在使用后覆写临时字节，勿写入日志。
+  Uint8List? exportSessionVaultKeyBytes() {
+    final key = _key;
+    if (key == null) return null;
+    return key.extractBytes();
+  }
+
   Future<void> upsert({
     VaultItem? existing,
     String groupId = 'default',

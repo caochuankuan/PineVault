@@ -1,0 +1,51 @@
+{
+  "manifest_version": 3,
+  "name": "PineVault 松匣",
+  "short_name": "松匣",
+  "version": "0.1.0",
+  "description": "松匣本地密码库浏览器辅助：搜索、填充与保存凭据，加解密与凭据存储均在本地 Native Host 完成。",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "contextMenus",
+    "clipboardWrite",
+    "storage",
+    "nativeMessaging"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "src/background/service-worker.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "src/content/content-script.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "松匣",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAp8PB2tH7W/kPingMJjNZyFUMoycZG50V339w4VuPsQckkyeGzeRHRnFc/PMxaS+lDTR2kpIEuBqaz6hLElWMY3enfgDAruiLjSqZm8bMs8hzeXFWPO+9Tez/vY/bFYC4vNPCRbBnUGP7B2VlV9Uf+RvTf3nTXNhFjgYc+G2oYJWMyjNVHUHU+eBhtsGaJvOwi36pbwsgFpE1xmCt7CfUTTKEW4Tmd73G8eUFWOLhfyv2hAnHtjtF2Gkcef+oW52lYUy+vP3xTBP+FOrfoqor/dm/t70srktgOD0vYJYJ5X+FgFBy9y8ti2jnLqSN7wh+O1V4Dv9kvN4ZY2uqHMlY5QIDAQAB"
+}

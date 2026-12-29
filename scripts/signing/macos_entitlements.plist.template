@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!--
+		AutoFill 凭据提供程序授权。
+		宿主 App 与 AutoFill 扩展（PlugIns/*.appex）必须同时声明该 entitlement，
+		否则系统不会把本 App 列为密码 / Passkey 自动填充来源。
+	-->
+	<key>com.apple.developer.authentication-services.autofill-credential-provider</key>
+	<true/>
+
+	<!--
+		App Group 共享容器标识。
+		占位符 __APP_GROUP_PLACEHOLDER__ 由 macos_self_sign.sh 用 app-group 参数替换：
+		  * 传入 app-group 为 group.标识符 时，替换为该标识并写入 application-groups；
+		  * 未传 app-group 时，脚本删除本 key，生成只含 AutoFill entitlement 的 plist，
+		    并警告扩展共享容器不可用。
+		注意：真实 App Group 容器要求宿主与扩展在同一开发者 Team ID 下声明同一组；
+		ad-hoc 自签没有有效 Team ID，containerURL(forSecurityApplicationGroupIdentifier:)
+		在该场景下实际不可用（详见 README_macos_self_sign.md 的限制说明）。
+	-->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>__APP_GROUP_PLACEHOLDER__</string>
+	</array>
+
+	<!--
+		App Sandbox 开关。
+		由脚本参数 sandbox 取值 true|false 决定，默认 false（自签 / 本机调试稳定优先）。
+		与沙盒扩展协同的限制：
+		  * App Group 文件容器共享要求宿主与扩展同为沙盒进程、同一 Team ID 下声明同一 App Group；
+		    非沙盒（自签 / 未签名）宿主上，App Group 容器 API 不可用，扩展侧即便开启沙盒也读不到共享目录。
+		  * macOS 要求：扩展一旦声明 application-groups，其自身必须开启沙盒；
+		    宿主保持非沙盒时，App Group 共享在架构上不成立，需改为主 App 内落最小索引 / 共享 Keychain 等替代方案。
+		  * 正式分发包应通过开发者证书签名，并在工程 entitlements 中按能力清单开启沙盒；
+		    本脚本默认关闭沙盒仅为避免自签环境下沙盒 / Hardened Runtime 拦截本地调试与第三方未签组件。
+	-->
+	<key>com.apple.security.app-sandbox</key>
+	<false/>
+
+	<!--
+		可选：跨进程 Keychain 访问组。
+		占位符 __KEYCHAIN_GROUP_PLACEHOLDER__ 由脚本 keychain-group 访问组标识（可重复）替换；
+		未传任何 keychain-group 时脚本删除本 key。
+		非沙盒自签宿主没有有效 Team ID，访问组无法匹配，通常留空；跨进程 Keychain 共享
+		需在开发者证书签名、同一 Team ID 下配置。
+	-->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>__KEYCHAIN_GROUP_PLACEHOLDER__</string>
+	</array>
+</dict>
+</plist>

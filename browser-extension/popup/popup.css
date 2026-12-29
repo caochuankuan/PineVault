@@ -1,0 +1,332 @@
+/* PineVault 松匣 —— popup 样式（320–360px 宽，简洁中文界面） */
+
+:root {
+  --green: #2e7d5b;
+  --green-dark: #226047;
+  --green-light: #e8f3ee;
+  --ink: #1f2d27;
+  --ink-soft: #5c6f66;
+  --line: #e3ece8;
+  --bg: #ffffff;
+  --bg-soft: #f6f9f7;
+  --amber: #b97a1c;
+  --amber-bg: #fbf2e2;
+  --red: #b3402f;
+  --radius: 10px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 340px;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei",
+    "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ---------- 顶栏 ---------- */
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 10px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand-logo {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, var(--green), var(--green-dark));
+  position: relative;
+  flex: none;
+}
+
+.brand-logo::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 9px;
+  height: 11px;
+  transform: translate(-50%, -50%);
+  background: #fff;
+  clip-path: polygon(50% 0, 100% 22%, 100% 62%, 50% 100%, 0 62%, 0 22%);
+}
+
+.brand-name {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+/* ---------- 状态徽标 ---------- */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin-right: 6px;
+  background: currentColor;
+}
+
+.badge-green {
+  color: var(--green);
+  background: var(--green-light);
+}
+
+.badge-amber {
+  color: var(--amber);
+  background: var(--amber-bg);
+}
+
+.badge-muted {
+  color: var(--ink-soft);
+  background: var(--bg-soft);
+}
+
+/* ---------- 锁定面板 ---------- */
+
+.locked-panel {
+  padding: 8px 16px 16px;
+  text-align: center;
+}
+
+.locked-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.locked-desc {
+  color: var(--ink-soft);
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+/* ---------- 按钮 ---------- */
+
+.btn {
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  padding: 8px 18px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-primary {
+  background: var(--green);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: var(--green-dark);
+}
+
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.btn-secondary {
+  background: #f1f3f4;
+  color: #333;
+  margin-left: 8px;
+}
+
+.btn-secondary:hover {
+  background: #e4e6e8;
+}
+
+/* ---------- 列表面板 ---------- */
+
+.list-panel {
+  padding: 0 16px 8px;
+}
+
+.search-row {
+  margin-bottom: 10px;
+}
+
+#searchInput {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-soft);
+  font-size: 14px;
+  color: var(--ink);
+  outline: none;
+}
+
+#searchInput:focus {
+  border-color: var(--green);
+  background: #fff;
+}
+
+.entry-list {
+  list-style: none;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.entry-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.entry-item:last-child {
+  border-bottom: none;
+}
+
+.entry-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.entry-title {
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.entry-username {
+  color: var(--ink-soft);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fill-btn {
+  flex: none;
+  border: 1px solid var(--green);
+  background: #fff;
+  color: var(--green);
+  border-radius: 8px;
+  padding: 5px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.fill-btn:hover {
+  background: var(--green-light);
+}
+
+.empty-hint {
+  color: var(--ink-soft);
+  text-align: center;
+  padding: 22px 0;
+  font-size: 13px;
+}
+
+/* ---------- 设置开关 ---------- */
+
+.settings {
+  border-top: 1px solid var(--line);
+  padding: 10px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+}
+
+.switch-label {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.switch {
+  appearance: none;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: #cfd8d3;
+  position: relative;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  outline: none;
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: transform 0.15s ease;
+}
+
+.switch:checked {
+  background: var(--green);
+}
+
+.switch:checked::after {
+  transform: translateX(16px);
+}
+
+/* ---------- Toast ---------- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: #fff;
+  font-size: 12px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  white-space: nowrap;
+  z-index: 10;
+}
+
+.toast.toast-error {
+  background: var(--red);
+}
