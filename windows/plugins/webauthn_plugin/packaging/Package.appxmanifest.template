@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  PineVault（松匣）WebAuthn 第三方 Authenticator 插件 — MSIX 包清单模板。
+
+  本模板的 XML 结构、命名空间、标签层级与属性名严格对照微软官方样例
+  PasskeyManager 的 Package.appxmanifest：
+    https://github.com/microsoft/Windows-classic-samples/blob/main/Samples/PasskeyManager/cpp/Package.appxmanifest
+  （raw: https://raw.githubusercontent.com/microsoft/Windows-classic-samples/main/Samples/PasskeyManager/cpp/Package.appxmanifest）
+
+  官方机制（已从上述样例与 Learn 文档核实）：
+    - 插件是 **MSIX 打包、runFullTrust 的桌面应用**；
+    - COM 类在本清单的 windows.comServer / com:ExeServer 中声明，即进程外
+      本地服务器（EXE server）；COM 由清单 Executable 指定的 EXE 激活，命令行
+      带 com:ExeServer Arguments 指定的激活参数；
+    - 进程启动后在内部调用 CoRegisterClassObject(CLSCTX_LOCAL_SERVER,
+      REGCLS_MULTIPLEUSE, ...)（见 host/host_main.cpp 与样例 App.xaml.cpp 的
+      RegisterPluginClassFactory()）；
+    - 对平台的注册由宿主/主应用进程运行时调用 WebAuthNPluginAddAuthenticator
+      完成（样例中是交互式应用的 Register 按钮触发，见
+      PluginManagement/PluginRegistrationManager.cpp::RegisterPlugin）；
+      注销对应 WebAuthNPluginRemoveAuthenticator(REFCLSID)。
+
+  占位符由 scripts/windows/package_webauthn_plugin_msix.ps1 在打包前做文本替换：
+    __PACKAGE_NAME__              Identity.Name（无空格点分式，如 PineVault.WebAuthnPlugin）
+    __PUBLISHER__                 Identity.Publisher，必须与签名证书 Subject 一致，
+                                 形如 CN=PineVaultDev
+    __VERSION__                   Identity.Version，四段式 1.0.0.0
+    __APP_ID__                    Application.Id
+    __EXE_NAME__                  com:ExeServer Executable（打包进包的 server EXE 文件名）
+    __ENTRY_POINT__               Application.EntryPoint；桌面桥应用通常为
+                                 Windows.FullTrustApplication
+    __DISPLAY_NAME__              应用/插件显示名（松匣 Passkey Authenticator）
+    __PUBLISHER_DISPLAY_NAME__    Properties.PublisherDisplayName
+    __CLASS_ID__                  com:Class Id（guidgen.exe / uuidgen 生成的 CLSID）
+    __COM_ARGUMENTS__             com:ExeServer Arguments（样例为 -PluginActivated；
+                                 标准 COM 进程外服务器也可传 -Embedding。host_main.cpp
+                                 同时识别这两个参数）
+    __MIN_VERSION__               TargetDeviceFamily MinVersion
+    __MAX_VERSION_TESTED__        TargetDeviceFamily MaxVersionTested
+
+  门槛：Windows 11 24H2 (build 26100, UBR >= 6725) / 25H2 (build 26200, UBR >= 6725)，
+  Windows SDK >= 10.0.26100.7175。
+    https://learn.microsoft.com/en-us/windows/security/identity-protection/hello-for-business/webauthn-apis
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  IgnorableNamespaces="uap rescap com uap10">
+
+  <Identity
+    Name="__PACKAGE_NAME__"
+    Publisher="__PUBLISHER__"
+    Version="__VERSION__" />
+
+  <Properties>
+    <DisplayName>__DISPLAY_NAME__</DisplayName>
+    <PublisherDisplayName>__PUBLISHER_DISPLAY_NAME__</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily
+      Name="Windows.Desktop"
+      MinVersion="__MIN_VERSION__"
+      MaxVersionTested="__MAX_VERSION_TESTED__" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="x-generate" />
+  </Resources>
+
+  <Applications>
+    <Application
+      Id="__APP_ID__"
+      Executable="__EXE_NAME__"
+      EntryPoint="__ENTRY_POINT__">
+      <uap:VisualElements
+        DisplayName="__DISPLAY_NAME__"
+        Description="__DISPLAY_NAME__"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile
+          Wide310x150Logo="Assets\Wide310x150Logo.png"
+          Square71x71Logo="Assets\SmallTile.png"
+          Square310x310Logo="Assets\LargeTile.png" />
+        <uap:SplashScreen Image="Assets\SplashScreen.png" />
+      </uap:VisualElements>
+
+      <!--
+        COM 进程外服务器声明。命名空间与标签层级对照官方样例
+        cpp/Package.appxmanifest 的 <com:Extension Category="windows.comServer">。
+        Executable 指向本插件的 EXE server（pinevault_webauthn_server.exe）；
+        com:Class Id 必须与 src/ 工厂实现的 CLSID、以及
+        WebAuthNPluginAddAuthenticator 选项中的 rclsid 三者一致。
+      -->
+      <Extensions>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer
+              Executable="__EXE_NAME__"
+              Arguments="__COM_ARGUMENTS__"
+              DisplayName="__DISPLAY_NAME__">
+              <com:Class
+                Id="__CLASS_ID__"
+                DisplayName="__DISPLAY_NAME__" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <!-- 打包桌面桥（runFullTrust）桌面应用所需的受限能力。 -->
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

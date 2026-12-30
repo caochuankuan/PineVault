@@ -90,3 +90,6 @@ tool/passkey_credential_id_test/target/
 
 # Local packaged installers and test IPAs
 /outputs/
+
+# Local WebAuthn plugin CMake build output
+/windows/plugins/webauthn_plugin/build/

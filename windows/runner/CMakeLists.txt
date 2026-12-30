@@ -39,5 +39,32 @@ target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
+# --- PineVault Auto-Type module (auto_type/) -------------------------------
+# Explicit source list: test/ subdirectory is excluded by construction; the
+# headers include their sibling headers from the same directory, so both the
+# subdirectory and the runner root are on the include path.
+target_sources(${BINARY_NAME} PRIVATE
+  "auto_type/auto_type.cpp"
+  "auto_type/auto_type_template.cpp"
+)
+
+# --- PineVault local named-pipe IPC module (pipe_ipc/) ---------------------
+target_sources(${BINARY_NAME} PRIVATE
+  "pipe_ipc/pipe_frame.cpp"
+  "pipe_ipc/pipe_ipc_server.cpp"
+)
+
+target_include_directories(${BINARY_NAME} PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/auto_type"
+  "${CMAKE_CURRENT_SOURCE_DIR}/pipe_ipc"
+)
+
+# Win32 system libraries required by the modules above:
+#   user32   RegisterHotKey/SendInput/clipboard/foreground-window APIs (auto_type)
+#   advapi32 token/SID/security-descriptor APIs (pipe_ipc_server ACL)
+#   crypt32  DPAPI CryptProtectData/CryptUnprotectData (device_key_store.h)
+#   shell32  SHGetFolderPathW app-data resolution (device_key_store.h)
+target_link_libraries(${BINARY_NAME} PRIVATE user32 advapi32 crypt32 shell32)
+
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)

@@ -1,0 +1,129 @@
+name: Windows Single-Installer Build
+
+on:
+  push:
+    branches:
+      - ci/windows-build
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build Songxia + WebAuthn plugin into one exe installer
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.41.9'
+          cache: true
+
+      - name: Check Windows SDK, CMake and WebAuthn headers
+        shell: pwsh
+        run: |
+          Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Include" -Directory | Select-Object -ExpandProperty Name
+          $hdr = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Include" -Recurse -Filter "webauthnplugin.h" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($hdr) { Write-Host "Found webauthnplugin.h: $($hdr.FullName)" } else { Write-Host "webauthnplugin.h not found (fallback struct in source will be used)" }
+
+      - name: Install dependencies and build Windows release app
+        shell: pwsh
+        run: |
+          flutter pub get
+          flutter build windows --release
+          $releaseDir = "build\windows\x64\runner\Release"
+          Rename-Item -Path "$releaseDir\pine_vault.exe" -NewName "Songxia.exe"
+          if (-not (Test-Path "$releaseDir\Songxia.exe")) { throw "Songxia.exe missing after rename" }
+
+      - name: Build WebAuthn plugin (EXE server and DLL)
+        shell: pwsh
+        run: |
+          cmake -S windows/plugins/webauthn_plugin -B build/webauthn-cmake -A x64 -DPV_BUILD_PLUGIN_TESTS=OFF
+          cmake --build build/webauthn-cmake --config Release
+          if (-not (Test-Path "build\webauthn-cmake\Release\pinevault_webauthn_server.exe")) {
+            throw "pinevault_webauthn_server.exe not found in build output"
+          }
+
+      - name: Generate plugin icons and self-signed cert, pack MSIX
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $assetsDir = "build\webauthn-cmake\Release\Assets"
+          New-Item -ItemType Directory -Force -Path $assetsDir, "build\installer-assets" | Out-Null
+          $icons = @{
+            "StoreLogo.png" = @(50, 50)
+            "Square150x150Logo.png" = @(150, 150)
+            "Square44x44Logo.png" = @(44, 44)
+            "Wide310x150Logo.png" = @(310, 150)
+            "SmallTile.png" = @(71, 71)
+            "LargeTile.png" = @(310, 310)
+            "SplashScreen.png" = @(620, 300)
+          }
+          foreach ($name in $icons.Keys) {
+            $w = $icons[$name][0]
+            $h = $icons[$name][1]
+            $bmp = New-Object System.Drawing.Bitmap $w, $h
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.Clear([System.Drawing.Color]::FromArgb(27, 94, 69))
+            $g.Dispose()
+            $bmp.Save((Join-Path $assetsDir $name), [System.Drawing.Imaging.ImageFormat]::Png)
+            $bmp.Dispose()
+          }
+
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=PineVaultDev" -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -NotAfter (Get-Date).AddYears(2)
+          Export-Certificate -Cert $cert -FilePath "$PWD\build\installer-assets\PineVaultDev.cer" -Force | Out-Null
+          "CERT_THUMBPRINT=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/windows/package_webauthn_plugin_msix.ps1 `
+            -BuildDir "$PWD\build\webauthn-cmake\Release" `
+            -OutDir "$PWD\build\installer-assets" `
+            -Version "1.0.9.0" `
+            -CertificateThumbprint $cert.Thumbprint
+          if ($LASTEXITCODE -ne 0) { throw "package_webauthn_plugin_msix.ps1 failed with exit $LASTEXITCODE" }
+          if (-not (Test-Path "build\installer-assets\PineVault.WebAuthnPlugin_1.0.9.0_x64.msix")) {
+            throw "Plugin MSIX not generated"
+          }
+
+      - name: Build single Inno Setup exe installer (app + embedded plugin)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "${env:ProgramFiles}\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          }
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe not found" }
+
+          $env:PV_SOURCE_DIR = "$PWD\build\windows\x64\runner\Release"
+          $env:PV_PLUGIN_SERVER_DIR = "$PWD\build\webauthn-cmake\Release"
+          $env:PV_MSIX_DIR = "$PWD\build\installer-assets"
+          $env:PV_OUT_DIR = "$PWD\build\installer-output"
+          $env:PV_ICON_FILE = "$PWD\windows\runner\resources\app_icon.ico"
+
+          & $iscc "scripts\windows\pinevault_setup.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit $LASTEXITCODE" }
+
+          $setupExe = "build\installer-output\Songxia-Windows-Setup.exe"
+          if (-not (Test-Path $setupExe)) { throw "Installer exe missing" }
+
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter "signtool.exe" |
+            Where-Object { $_.FullName -like "*\x64\signtool.exe" } |
+            Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+          if ($signtool) {
+            & $signtool sign /fd SHA256 /sha1 $env:CERT_THUMBPRINT $setupExe
+            if ($LASTEXITCODE -ne 0) { throw "Setup.exe signing failed" }
+          }
+
+      - name: Upload single installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Songxia-Windows-Setup
+          path: build/installer-output/Songxia-Windows-Setup.exe
+          if-no-files-found: error

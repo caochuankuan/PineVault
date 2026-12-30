@@ -2,12 +2,104 @@
 
 #include <optional>
 
+#include <cstdlib>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include <flutter/encodable_value.h>
+#include <flutter/method_channel.h>
+#include <flutter/standard_method_codec.h>
+
 #include "flutter/generated_plugin_registrant.h"
+
+#include "auto_type/auto_type.h"
+#include "auto_type/auto_type_template.h"
+#include "auto_type/autofill_bridge_parser.h"
+#include "device_key_store.h"
+#include "pipe_ipc/pipe_ipc_server.h"
+
+namespace {
+
+using flutter::EncodableList;
+using flutter::EncodableMap;
+using flutter::EncodableValue;
+
+namespace autotype = pinevault::autotype;
+namespace bp = pinevault::autotype::bridge_parser;
+
+// Maps a native ControllerStatus to the status string surfaced to Dart.
+// Keep in sync with windows/runner/auto_type/README.md.
+const char* AutoTypeStatusCode(autotype::ControllerStatus status) {
+  switch (status) {
+    case autotype::ControllerStatus::kOk:
+      return "ok";
+    case autotype::ControllerStatus::kNotSupported:
+      return "not_supported_on_this_platform";
+    case autotype::ControllerStatus::kAlreadyRunning:
+      return "already_running";
+    case autotype::ControllerStatus::kHotKeyRegistrationFailed:
+      return "hotkey_registration_failed";
+    case autotype::ControllerStatus::kForegroundUnavailable:
+      return "foreground_unavailable";
+    case autotype::ControllerStatus::kSelfTarget:
+      return "self_target";
+    case autotype::ControllerStatus::kMatcherRejected:
+      return "matcher_rejected";
+    case autotype::ControllerStatus::kExecutionFailed:
+      return "execution_failed";
+  }
+  return "execution_failed";
+}
+
+// Resolves the named-pipe endpoint: PINEVAULT_PIPE_NAME environment variable
+// overrides the compiled-in default. The default matches the Rust Native Host
+// default Windows endpoint (`pipe://\\.\pipe\pinevault_bridge`, see
+// native/browser_host/src/protocol.rs `default_endpoint()` and
+// windows_transport.rs).
+std::wstring ResolvePipeName() {
+#ifdef _WIN32
+  const wchar_t* env = _wgetenv(L"PINEVAULT_PIPE_NAME");
+  if (env != nullptr && env[0] != L'\0') {
+    return std::wstring(env);
+  }
+#endif
+  return L"\\\\.\\pipe\\pinevault_bridge";
+}
+
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
 
 FlutterWindow::~FlutterWindow() {}
+
+// ---------------------------------------------------------------------------
+// Bridge channel: Dart -> Native method handlers.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// Builds the matcher used both for hotkey-triggered auto-type and for direct
+// runAutoType calls. |rules| may be empty, in which case the foreground
+// window is accepted (the self-target guard inside the controller still
+// protects the app itself).
+autotype::TargetMatcher BuildMatcher(
+    const std::vector<AutoTypeMatcherRule>& rules) {
+  return [rules](const std::string& title, const std::string& process_name) {
+    if (rules.empty()) return true;
+    for (const AutoTypeMatcherRule& rule : rules) {
+      const bool title_ok = rule.title_pattern.empty() ||
+                            title.find(rule.title_pattern) != std::string::npos;
+      const bool process_ok =
+          rule.process_name.empty() || process_name == rule.process_name;
+      if (title_ok && process_ok) return true;
+    }
+    return false;
+  };
+}
+
+}  // namespace
 
 bool FlutterWindow::OnCreate() {
   if (!Win32Window::OnCreate()) {
@@ -27,6 +119,262 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
+#if defined(_WIN32)
+  // Restore the DPAPI-protected device vault key into the in-memory cache.
+  // A missing / unreadable / undecryptable file yields an empty value (safe
+  // default); we never fabricate a recovered key here.
+  device_protected_key_ = pinevault::device_key_store::Load();
+#endif
+
+  // --- Auto-Type controller (global hotkey + SendInput) --------------------
+  auto_type_ = std::make_unique<autotype::AutoTypeController>();
+
+  // --- Bridge MethodChannel: app.pinevault.client/autofill_bridge ----------
+  bridge_channel_ = std::make_unique<flutter::MethodChannel<EncodableValue>>(
+      flutter_controller_->engine()->messenger(),
+      "app.pinevault.client/autofill_bridge",
+      &flutter::StandardMethodCodec::GetInstance());
+
+  bridge_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<EncodableValue>> result) {
+        const std::string& method = call.method_name();
+        const EncodableMap* args =
+            std::get_if<EncodableMap>(&call.arguments());
+
+        // ---- NativeAutofillBridge methods (Dart -> Native) -----------------
+
+        if (method == "syncMinimalIndexToNative") {
+          // Windows has no separate credential-provider extension to sync the
+          // minimal index to; acknowledge the call and discard the payload.
+          result->Success(EncodableValue());
+          return;
+        }
+
+        if (method == "storeDeviceProtectedVaultKey") {
+          std::string key;
+          if (args != nullptr) {
+            key = bp::GetString(*args, "key", device_protected_key_);
+          }
+          device_protected_key_ = key;
+#if defined(_WIN32)
+          // Persist the wrapped/base64 value under DPAPI; the in-memory copy
+          // remains the fast path. A persistence failure does not fail the
+          // call: the session copy is still valid for this process lifetime.
+          pinevault::device_key_store::Save(key);
+#endif
+          result->Success(EncodableValue());
+          return;
+        }
+
+        if (method == "clearNativeVaultKey") {
+          device_protected_key_.clear();
+#if defined(_WIN32)
+          pinevault::device_key_store::Clear();
+#endif
+          result->Success(EncodableValue());
+          return;
+        }
+
+        if (method == "getNativeAutofillStatus") {
+          EncodableMap status;
+          status[EncodableValue("credentialProviderEnabled")] =
+              EncodableValue(false);
+          status[EncodableValue("autofillEnabled")] = EncodableValue(false);
+          status[EncodableValue("appGroupAvailable")] = EncodableValue(false);
+          // On Windows the in-app fallback path is always required.
+          status[EncodableValue("fallbackNeeded")] = EncodableValue(true);
+          result->Success(EncodableValue(std::move(status)));
+          return;
+        }
+
+        if (method == "openAutoFillSystemSettings") {
+          // No Windows system autofill settings page applies here; no-op.
+          result->Success(EncodableValue());
+          return;
+        }
+
+        if (method == "syncPasskeyCredentialsToPlatform") {
+          // Platform credential store sync is a no-op on this Windows runner.
+          result->Success(EncodableValue());
+          return;
+        }
+
+        if (method == "triggerMacAutoType") {
+          // Legacy macOS-only entry point. Windows auto-type goes through the
+          // registered global hotkey (onHotkeyTriggered) or `runAutoType`.
+          result->Error("not_supported_on_this_platform",
+                        "Windows uses the hotkey / runAutoType flow",
+                        EncodableValue());
+          return;
+        }
+
+        // ---- Auto-Type extension methods (Windows runner surface) ----------
+
+        if (method == "registerHotkey") {
+          autotype::HotKeyConfig config;
+          if (args != nullptr) {
+            const int64_t modifiers =
+                bp::GetInt64(*args, "modifiers", config.modifiers);
+            const int64_t vkey =
+                bp::GetInt64(*args, "virtualKey", config.virtual_key);
+            const int64_t hotkey_id =
+                bp::GetInt64(*args, "hotkeyId", config.hotkey_id);
+            config.modifiers = static_cast<int>(modifiers);
+            config.virtual_key = static_cast<int>(vkey);
+            config.hotkey_id = static_cast<int>(hotkey_id);
+          }
+
+          std::vector<AutoTypeMatcherRule> rules;
+          {
+            std::lock_guard<std::mutex> lock(state_mutex_);
+            rules = matcher_rules_;
+          }
+
+          autotype::ControllerResult start_result = auto_type_->Start(
+              config, BuildMatcher(rules),
+              [this]() { OnHotkeyTriggered(); });
+
+          EncodableMap response;
+          response[EncodableValue("ok")] =
+              EncodableValue(start_result.status ==
+                             autotype::ControllerStatus::kOk);
+          response[EncodableValue("status")] =
+              EncodableValue(AutoTypeStatusCode(start_result.status));
+          response[EncodableValue("message")] =
+              EncodableValue(start_result.message);
+          result->Success(EncodableValue(std::move(response)));
+          return;
+        }
+
+        if (method == "unregisterHotkey") {
+          auto_type_->Stop();
+          result->Success(EncodableValue());
+          return;
+        }
+
+        if (method == "setMatcher") {
+          if (args != nullptr) {
+            const EncodableValue* rules_value = bp::LookupArg(*args, "rules");
+            if (rules_value == nullptr) {
+              rules_value = bp::LookupArg(*args, "entries");
+            }
+            std::vector<AutoTypeMatcherRule> rules;
+            if (const EncodableList* list =
+                    std::get_if<EncodableList>(rules_value)) {
+              for (const EncodableValue& item : *list) {
+                const EncodableMap* rule_map =
+                    std::get_if<EncodableMap>(&item);
+                if (rule_map == nullptr) continue;
+                AutoTypeMatcherRule rule;
+                rule.title_pattern = bp::GetString(*rule_map, "titlePattern");
+                rule.process_name = bp::GetString(*rule_map, "processName");
+                rules.push_back(std::move(rule));
+              }
+            }
+            std::lock_guard<std::mutex> lock(state_mutex_);
+            matcher_rules_ = std::move(rules);
+          }
+          result->Success(EncodableValue());
+          return;
+        }
+
+        if (method == "parseTemplate") {
+          if (args == nullptr) {
+            result->NotImplemented();
+            return;
+          }
+          const bp::TemplateFields fields = bp::ExtractTemplateFields(*args);
+          autotype::ParseResult parsed = autotype::ParseAutoTypeSequence(
+              fields.tpl, fields.username, fields.password, fields.totp);
+
+          EncodableMap response;
+          response[EncodableValue("ok")] = EncodableValue(parsed.ok);
+          response[EncodableValue("warnOnly")] =
+              EncodableValue(parsed.warn_only);
+          EncodableList warnings;
+          for (const std::string& warning : parsed.warnings) {
+            warnings.push_back(EncodableValue(warning));
+          }
+          response[EncodableValue("warnings")] =
+              EncodableValue(std::move(warnings));
+          // Plain-text action JSON is for in-process preview only; never log it.
+          response[EncodableValue("actionsJson")] =
+              EncodableValue(autotype::SerializeActionsToJson(parsed.actions,
+                                                             /*redact=*/false));
+          response[EncodableValue("message")] = EncodableValue(parsed.error);
+          result->Success(EncodableValue(std::move(response)));
+          return;
+        }
+
+        if (method == "runAutoType") {
+          if (args == nullptr) {
+            result->NotImplemented();
+            return;
+          }
+          const bp::TemplateFields fields = bp::ExtractTemplateFields(*args);
+          autotype::ParseResult parsed = autotype::ParseAutoTypeSequence(
+              fields.tpl, fields.username, fields.password, fields.totp);
+          if (!parsed.ok) {
+            EncodableMap response;
+            response[EncodableValue("ok")] = EncodableValue(false);
+            response[EncodableValue("status")] = EncodableValue("parse_failed");
+            response[EncodableValue("message")] =
+                EncodableValue(parsed.error);
+            result->Success(EncodableValue(std::move(response)));
+            return;
+          }
+
+          std::vector<AutoTypeMatcherRule> rules;
+          {
+            std::lock_guard<std::mutex> lock(state_mutex_);
+            rules = matcher_rules_;
+          }
+          autotype::ControllerResult exec_result =
+              auto_type_->RunAgainstForeground(parsed.actions,
+                                              BuildMatcher(rules));
+
+          EncodableMap response;
+          response[EncodableValue("ok")] =
+              EncodableValue(exec_result.status ==
+                             autotype::ControllerStatus::kOk);
+          response[EncodableValue("status")] =
+              EncodableValue(AutoTypeStatusCode(exec_result.status));
+          response[EncodableValue("message")] =
+              EncodableValue(exec_result.message);
+          result->Success(EncodableValue(std::move(response)));
+          return;
+        }
+
+        if (method == "rememberClipboardSecret") {
+          if (args != nullptr) {
+            auto_type_->RememberClipboardSecret(bp::GetString(*args, "secret"));
+          }
+          result->Success(EncodableValue());
+          return;
+        }
+
+        if (method == "clearClipboardIfSecretMatches") {
+          auto_type_->ClearClipboardIfSecretMatches();
+          result->Success(EncodableValue());
+          return;
+        }
+
+        result->NotImplemented();
+      });
+
+  // --- Local named-pipe IPC server (browser Native Host bridge) ------------
+  // The server delivers complete wire frames (4-byte LE header + JSON body) on
+  // a worker thread; the runner only forwards bytes to Dart and writes the
+  // response frame back verbatim. HMAC/challenge validation and all business
+  // logic live in Dart `LocalIpcService`.
+  pipe_server_ = std::make_unique<pinevault::PipeIpcServer>(ResolvePipeName());
+  pipe_server_->Start(
+      [this](uint64_t conn_id, const std::vector<uint8_t>& frame,
+             uint64_t request_tag) {
+        OnPipeFrame(conn_id, frame, request_tag);
+      });
+
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
   });
@@ -40,11 +388,93 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  // Stop the IPC worker threads first: joining them guarantees no
+  // `OnPipeFrame` / `onHotkeyTriggered` callback runs after the channel and
+  // controllers below are torn down.
+  if (pipe_server_) {
+    pipe_server_->Stop();
+    pipe_server_.reset();
+  }
+  if (auto_type_) {
+    auto_type_->Stop();
+    auto_type_.reset();
+  }
+  bridge_channel_.reset();
+
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
 
   Win32Window::OnDestroy();
+}
+
+// ---------------------------------------------------------------------------
+// Native -> Dart forwarding.
+// ---------------------------------------------------------------------------
+
+void FlutterWindow::OnPipeFrame(uint64_t conn_id,
+                                 const std::vector<uint8_t>& frame,
+                                 uint64_t request_tag) {
+  if (!bridge_channel_) return;
+
+  EncodableMap args;
+  args[EncodableValue("connId")] =
+      EncodableValue(static_cast<int64_t>(conn_id));
+  args[EncodableValue("requestTag")] =
+      EncodableValue(static_cast<int64_t>(request_tag));
+  args[EncodableValue("frame")] = EncodableValue(frame);
+
+  // The reply (a response frame as Uint8List) arrives back on the platform
+  // thread; DeliverResponse is thread-safe and ignores stale connection ids.
+  bridge_channel_->InvokeMethod(
+      "handleIpcFrame", EncodableValue(std::move(args)),
+      [this, conn_id, request_tag](const EncodableValue* reply) {
+        if (!pipe_server_) return;
+        const std::vector<uint8_t>* response =
+            reply != nullptr ? std::get_if<std::vector<uint8_t>>(reply)
+                             : nullptr;
+        if (response != nullptr && !response->empty()) {
+          pipe_server_->DeliverResponse(conn_id, request_tag, *response);
+        }
+      });
+}
+
+void FlutterWindow::OnHotkeyTriggered() {
+  if (!bridge_channel_) return;
+
+  // Ask Dart to resolve the active entry against the foreground target. Dart
+  // replies with a run spec map (see integration contract below) or null to
+  // abort. The reply callback runs on the platform thread.
+  bridge_channel_->InvokeMethod(
+      "onHotkeyTriggered", EncodableValue(EncodableMap()),
+      [this](const EncodableValue* reply) {
+        if (!auto_type_) return;
+        const EncodableMap* spec =
+            reply != nullptr ? std::get_if<EncodableMap>(reply) : nullptr;
+        if (spec == nullptr) return;  // null / abort reply.
+
+        const bp::TemplateFields fields = bp::ExtractTemplateFields(*spec);
+        if (fields.tpl.empty()) return;
+
+        autotype::ParseResult parsed = autotype::ParseAutoTypeSequence(
+            fields.tpl, fields.username, fields.password, fields.totp);
+        if (!parsed.ok) return;
+
+        std::vector<AutoTypeMatcherRule> rules;
+        {
+          std::lock_guard<std::mutex> lock(state_mutex_);
+          rules = matcher_rules_;
+        }
+        // Per-spec matcher override, if supplied.
+        const std::string title_pattern =
+            bp::GetString(*spec, "titlePattern");
+        const std::string process_name = bp::GetString(*spec, "processName");
+        if (!title_pattern.empty() || !process_name.empty()) {
+          rules = {AutoTypeMatcherRule{title_pattern, process_name}};
+        }
+
+        auto_type_->RunAgainstForeground(parsed.actions, BuildMatcher(rules));
+      });
 }
 
 LRESULT
