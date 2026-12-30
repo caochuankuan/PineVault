@@ -87,3 +87,6 @@ tool/passkey_credential_id_test/target/
 # NOTE: android/app/src/main/jniLibs/ is intentionally NOT ignored: the prebuilt
 # Rust cdylibs (libpinevault_core.so) shipped there are required for the APK to
 # load the native vault core at runtime (self-contained delivery).
+
+# Local packaged installers and test IPAs
+/outputs/
