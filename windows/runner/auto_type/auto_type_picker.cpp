@@ -1,5 +1,7 @@
 #include "auto_type_picker.h"
 
+#include <dwmapi.h>
+
 #include <fstream>
 #include <mutex>
 
@@ -88,6 +90,11 @@ void AutoTypePicker::Show(bool totp_only, HWND target_hwnd, HWND owner_hwnd) {
 
   if (hwnd_ != nullptr && IsWindow(hwnd_)) {
     SetWindowTextW(hwnd_, title);
+    if (context_label_ != nullptr) {
+      std::wstring ctx =
+          win_title.empty() ? L"当前窗口：（未识别标题）" : L"当前窗口：" + win_title;
+      SetWindowTextW(context_label_, ctx.c_str());
+    }
     LoadEntries();
     ShowWindow(hwnd_, SW_SHOW);
     SetWindowPos(hwnd_, HWND_TOPMOST, 0, 0, 0, 0,
@@ -106,8 +113,8 @@ void AutoTypePicker::Show(bool totp_only, HWND target_hwnd, HWND owner_hwnd) {
   wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
   RegisterClassExW(&wc);
 
-  const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-  RECT rc{0, 0, 440, 480};
+  const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
+  RECT rc{0, 0, 488, 518};
   AdjustWindowRect(&rc, style, FALSE);
   const int w = rc.right - rc.left;
   const int h = rc.bottom - rc.top;
@@ -120,9 +127,20 @@ void AutoTypePicker::Show(bool totp_only, HWND target_hwnd, HWND owner_hwnd) {
     PickerLog("CreateWindowExW FAILED err=" + std::to_string(GetLastError()));
     return;
   }
+#ifndef DWMWA_WINDOW_CORNER_PREFERENCE
+#define DWMWA_WINDOW_CORNER_PREFERENCE 33
+#endif
+  DWORD corner = 2;  // DWMWCP_ROUND on Windows 11; ignored on Windows 10
+  DwmSetWindowAttribute(hwnd_, DWMWA_WINDOW_CORNER_PREFERENCE, &corner,
+                        sizeof(corner));
   PickerLog("CreateWindowExW OK");
   BuildControls();
   SetWindowTextW(hwnd_, title);
+  if (context_label_ != nullptr) {
+    std::wstring ctx =
+        win_title.empty() ? L"当前窗口：（未识别标题）" : L"当前窗口：" + win_title;
+    SetWindowTextW(context_label_, ctx.c_str());
+  }
   LoadEntries();
   ShowWindow(hwnd_, SW_SHOW);
   SetForegroundWindow(hwnd_);
@@ -144,59 +162,88 @@ void AutoTypePicker::Destroy() {
     DestroyWindow(hwnd_);
     hwnd_ = nullptr;
   }
-  if (font_ != nullptr) {
-    DeleteObject(font_);
-    font_ = nullptr;
-  }
-  search_edit_ = status_label_ = unlock_btn_ = refresh_btn_ = fill_btn_ =
-      list_box_ = nullptr;
+  if (font_ != nullptr) { DeleteObject(font_); font_ = nullptr; }
+  if (title_font_ != nullptr) { DeleteObject(title_font_); title_font_ = nullptr; }
+  if (sub_font_ != nullptr) { DeleteObject(sub_font_); sub_font_ = nullptr; }
+  if (badge_font_ != nullptr) { DeleteObject(badge_font_); badge_font_ = nullptr; }
+  search_edit_ = context_label_ = status_label_ = unlock_btn_ =
+      refresh_btn_ = fill_btn_ = list_box_ = nullptr;
 }
 
 void AutoTypePicker::BuildControls() {
   HINSTANCE inst = GetModuleHandleW(nullptr);
   font_ = CreateFontW(-14, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
                       DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                      DEFAULT_QUALITY, DEFAULT_PITCH, L"Microsoft YaHei UI");
+                      CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Microsoft YaHei UI");
+  title_font_ = CreateFontW(-16, 0, 0, 0, 600, FALSE, FALSE, FALSE,
+                            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                            CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                            DEFAULT_PITCH, L"Microsoft YaHei UI");
+  sub_font_ = CreateFontW(-13, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                          DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                          CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                          DEFAULT_PITCH, L"Microsoft YaHei UI");
+  badge_font_ = CreateFontW(-13, 0, 0, 0, 600, FALSE, FALSE, FALSE,
+                            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                            CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                            DEFAULT_PITCH, L"Microsoft YaHei UI");
 
   auto make_ctrl = [&](const wchar_t* cls, const wchar_t* text, DWORD style,
                        int x, int y, int w, int h, int id) {
     HWND c = CreateWindowExW(0, cls, text, style | WS_CHILD | WS_VISIBLE, x, y, w,
-                             h, hwnd_, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), inst,
-                             nullptr);
+                             h, hwnd_,
+                             reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
+                             inst, nullptr);
     if (font_ != nullptr) {
       SendMessageW(c, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
     }
     return c;
   };
 
+  context_label_ = make_ctrl(L"STATIC", L"", SS_LEFT | SS_ENDELLIPSIS, 18, 12,
+                             452, 20, 103);
+  SendMessageW(context_label_, WM_SETFONT,
+               reinterpret_cast<WPARAM>(sub_font_), TRUE);
+
   search_edit_ = make_ctrl(
-      L"EDIT", L"", ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, 14, 14, 412, 28, 101);
+      L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 20, 40, 448, 32, 101);
+  SendMessageW(search_edit_, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
   SendMessageW(search_edit_, EM_SETCUEBANNER, TRUE,
-               reinterpret_cast<LPARAM>(L"搜索标题或用户名（回车填入当前选中或第一项）"));
+               reinterpret_cast<LPARAM>(L"搜索标题或用户名（回车填入当前选中项）"));
   old_edit_proc_ = reinterpret_cast<WNDPROC>(GetWindowLongPtrW(
       search_edit_, GWLP_WNDPROC));
   SetPropW(search_edit_, kPropOwnerKey, this);
   SetWindowLongPtrW(search_edit_, GWLP_WNDPROC,
                     reinterpret_cast<LONG_PTR>(&AutoTypePicker::EditSubclassProc));
 
-  status_label_ = make_ctrl(L"STATIC", L"正在读取状态…", SS_LEFT, 16, 54, 200, 22,
+  status_label_ = make_ctrl(L"STATIC", L"正在读取…", SS_LEFT, 18, 87, 240, 24,
                             102);
-  unlock_btn_ = make_ctrl(L"BUTTON", L"解锁",
-                          BS_PUSHBUTTON | WS_TABSTOP, 222, 50, 62, 28, 201);
-  refresh_btn_ = make_ctrl(L"BUTTON", L"刷新",
-                           BS_PUSHBUTTON | WS_TABSTOP, 290, 50, 62, 28, 202);
+  SendMessageW(status_label_, WM_SETFONT,
+               reinterpret_cast<WPARAM>(sub_font_), TRUE);
+  unlock_btn_ = make_ctrl(L"BUTTON", L"解锁", BS_PUSHBUTTON | WS_TABSTOP, 264,
+                          82, 64, 32, 201);
+  refresh_btn_ = make_ctrl(L"BUTTON", L"刷新", BS_PUSHBUTTON | WS_TABSTOP, 336,
+                           82, 64, 32, 202);
   fill_btn_ = make_ctrl(L"BUTTON", L"填入",
-                        BS_DEFPUSHBUTTON | WS_TABSTOP, 358, 50, 68, 28, 203);
+                        BS_DEFPUSHBUTTON | WS_TABSTOP, 408, 82, 64, 32, 203);
 
   list_box_ = make_ctrl(
       L"LISTBOX", L"",
-      LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_BORDER | WS_TABSTOP, 14,
-      86, 412, 374, 301);
+      LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | LBS_OWNERDRAWFIXED | WS_VSCROLL |
+          WS_TABSTOP,
+      18, 124, 452, 376, 301);
+  SendMessageW(list_box_, LB_SETITEMHEIGHT, 0, 64);
   old_list_proc_ = reinterpret_cast<WNDPROC>(GetWindowLongPtrW(list_box_,
                                                                GWLP_WNDPROC));
   SetPropW(list_box_, kPropOwnerKey, this);
   SetWindowLongPtrW(list_box_, GWLP_WNDPROC,
                     reinterpret_cast<LONG_PTR>(&AutoTypePicker::ListSubclassProc));
+}
+
+bool AutoTypePicker::IsMatchItem(const Item& item) const {
+  std::wstring t = Trim(item.title);
+  if (t.size() < 2 || front_context_.empty()) return false;
+  return front_context_.find(ToLower(t)) != std::wstring::npos;
 }
 
 void AutoTypePicker::LoadEntries() {
@@ -289,15 +336,10 @@ void AutoTypePicker::ApplyFilter() {
     }
   }
 
-  const std::wstring context = ToLower(Trim(front_context_));
-  if (!context.empty() && !filtered_.empty()) {
+  if (!filtered_.empty()) {
     std::stable_sort(filtered_.begin(), filtered_.end(),
-                     [&context](const Item& a, const Item& b) {
-      const std::wstring ta = ToLower(Trim(a.title));
-      const std::wstring tb = ToLower(Trim(b.title));
-      const bool ma = ta.size() >= 2 && context.find(ta) != std::wstring::npos;
-      const bool mb = tb.size() >= 2 && context.find(tb) != std::wstring::npos;
-      return ma && !mb;
+                     [this](const Item& a, const Item& b) {
+      return IsMatchItem(a) && !IsMatchItem(b);
     });
   }
 
@@ -310,8 +352,15 @@ void AutoTypePicker::ApplyFilter() {
     return;
   }
 
-  std::wstring status =
-      L"已解锁 · " + std::to_wstring(filtered_.size()) + L" 个可选条目";
+  size_t match_count = 0;
+  for (const Item& it : filtered_) {
+    if (IsMatchItem(it)) ++match_count;
+  }
+  std::wstring status = L"已解锁 · 共 " +
+                        std::to_wstring(filtered_.size()) + L" 项";
+  if (match_count > 0) {
+    status += L"（" + std::to_wstring(match_count) + L" 匹配）";
+  }
   SetWindowTextW(status_label_, status.c_str());
 
   if (filtered_.empty()) {
@@ -330,6 +379,118 @@ void AutoTypePicker::ApplyFilter() {
                  reinterpret_cast<LPARAM>(line.c_str()));
   }
   SendMessageW(list_box_, LB_SETCURSEL, 0, 0);
+}
+
+void AutoTypePicker::DrawListItem(DRAWITEMSTRUCT* dis) {
+  if (dis == nullptr || dis->hDC == nullptr) return;
+  HDC hdc = dis->hDC;
+  RECT rc = dis->rcItem;
+
+  const bool is_placeholder = (!unlocked_ || filtered_.empty());
+  const bool has_item = !is_placeholder &&
+                        dis->itemID != static_cast<UINT>(-1) &&
+                        static_cast<size_t>(dis->itemID) < filtered_.size();
+
+  COLORREF bg = RGB(255, 255, 255);
+  if (has_item && (dis->itemState & ODS_SELECTED)) {
+    bg = RGB(230, 243, 242);
+  }
+  HBRUSH bg_brush = CreateSolidBrush(bg);
+  FillRect(hdc, &rc, bg_brush);
+  DeleteObject(bg_brush);
+
+  // Subtle separator line at bottom of each row.
+  RECT sep{rc.left + 14, rc.bottom - 1, rc.right - 14, rc.bottom};
+  HBRUSH sep_brush = CreateSolidBrush(RGB(238, 241, 244));
+  FillRect(hdc, &sep, sep_brush);
+  DeleteObject(sep_brush);
+
+  SetBkMode(hdc, TRANSPARENT);
+  HFONT old_font = static_cast<HFONT>(SelectObject(hdc, sub_font_));
+
+  if (!has_item) {
+    SetTextColor(hdc, RGB(120, 130, 145));
+    std::wstring msg;
+    if (!unlocked_) {
+      msg = L"密码库未解锁：点上方「解锁」验证后点「刷新」";
+    } else if (all_items_.empty()) {
+      msg = totp_only_ ? L"暂无配置了动态验证码 (TOTP) 的条目"
+                       : L"暂无可用登录条目";
+    } else {
+      msg = L"没有匹配的条目";
+    }
+    RECT tr{rc.left + 18, rc.top, rc.right - 14, rc.bottom};
+    DrawTextW(hdc, msg.c_str(), -1, &tr,
+              DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    SelectObject(hdc, old_font);
+    return;
+  }
+
+  const Item& item = filtered_[dis->itemID];
+  const bool is_match = IsMatchItem(item);
+
+  if (has_item && (dis->itemState & ODS_SELECTED)) {
+    RECT bar{rc.left, rc.top + 8, rc.left + 4, rc.bottom - 8};
+    HBRUSH bar_brush = CreateSolidBrush(RGB(26, 86, 83));
+    FillRect(hdc, &bar, bar_brush);
+    DeleteObject(bar_brush);
+  }
+
+  // Rounded brand avatar square with the first letter of the title.
+  RECT av{rc.left + 14, rc.top + 14, rc.left + 50, rc.top + 50};
+  HBRUSH av_brush = CreateSolidBrush(RGB(30, 90, 86));
+  HBRUSH old_brush = static_cast<HBRUSH>(SelectObject(hdc, av_brush));
+  HPEN pen = CreatePen(PS_SOLID, 1, RGB(30, 90, 86));
+  HPEN old_pen = static_cast<HPEN>(SelectObject(hdc, pen));
+  RoundRect(hdc, av.left, av.top, av.right, av.bottom, 12, 12);
+  SelectObject(hdc, old_brush);
+  SelectObject(hdc, old_pen);
+  DeleteObject(pen);
+  DeleteObject(av_brush);
+
+  SetTextColor(hdc, RGB(255, 255, 255));
+  wchar_t initial[2] = {L'?', L'\0'};
+  if (!item.title.empty()) {
+    initial[0] = static_cast<wchar_t>(towupper(item.title[0]));
+  }
+  DrawTextW(hdc, initial, 1, &av, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+
+  // Title line (bold) + username line (muted).
+  SelectObject(hdc, title_font_);
+  SetTextColor(hdc, RGB(28, 38, 52));
+  RECT title_rc{rc.left + 64, rc.top + 10,
+                rc.right - (is_match ? 122 : 16), rc.top + 32};
+  DrawTextW(hdc, item.title.c_str(), -1, &title_rc,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+
+  SelectObject(hdc, sub_font_);
+  SetTextColor(hdc, RGB(115, 126, 140));
+  RECT user_rc{rc.left + 64, rc.top + 34, rc.right - 122, rc.bottom - 6};
+  std::wstring uname =
+      item.username.empty() ? L"无用户名" : item.username;
+  DrawTextW(hdc, uname.c_str(), -1, &user_rc,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+
+  // Green badge on the right for items matching the current foreground window.
+  if (is_match) {
+    RECT badge{rc.right - 108, rc.top + 20, rc.right - 16, rc.top + 44};
+    HBRUSH b_brush = CreateSolidBrush(RGB(220, 252, 231));
+    HPEN b_pen = CreatePen(PS_SOLID, 1, RGB(187, 247, 208));
+    old_brush = static_cast<HBRUSH>(SelectObject(hdc, b_brush));
+    old_pen = static_cast<HPEN>(SelectObject(hdc, b_pen));
+    RoundRect(hdc, badge.left, badge.top, badge.right, badge.bottom, 12, 12);
+    SelectObject(hdc, old_brush);
+    SelectObject(hdc, old_pen);
+    DeleteObject(b_brush);
+    DeleteObject(b_pen);
+
+    SelectObject(hdc, badge_font_);
+    SetTextColor(hdc, RGB(21, 128, 61));
+    DrawTextW(hdc, L"当前匹配", -1, &badge,
+              DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+  }
+
+  SelectObject(hdc, old_font);
 }
 
 void AutoTypePicker::PickIndex(int index) {
@@ -381,6 +542,38 @@ LRESULT CALLBACK AutoTypePicker::StaticWndProc(HWND hwnd, UINT msg,
 }
 
 LRESULT AutoTypePicker::WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+  switch (msg) {
+    case WM_ERASEBKGND: {
+      HDC hdc = reinterpret_cast<HDC>(wparam);
+      RECT r;
+      GetClientRect(hwnd, &r);
+      HBRUSH br = CreateSolidBrush(RGB(247, 248, 250));
+      FillRect(hdc, &r, br);
+      DeleteObject(br);
+      return 1;
+    }
+    case WM_DRAWITEM: {
+      auto* dis = reinterpret_cast<DRAWITEMSTRUCT*>(lparam);
+      if (dis != nullptr && dis->CtlID == 301) {
+        DrawListItem(dis);
+        return TRUE;
+      }
+      break;
+    }
+    case WM_CTLCOLORSTATIC: {
+      HDC hdc = reinterpret_cast<HDC>(wparam);
+      SetBkMode(hdc, TRANSPARENT);
+      SetTextColor(hdc, RGB(100, 112, 128));
+      static HBRUSH bg_brush = CreateSolidBrush(RGB(247, 248, 250));
+      return reinterpret_cast<LRESULT>(bg_brush);
+    }
+    case WM_KEYDOWN:
+      if (wparam == VK_ESCAPE) {
+        ShowWindow(hwnd, SW_HIDE);
+        return 0;
+      }
+      break;
+  }
   switch (msg) {
     case WM_COMMAND: {
       const int id = LOWORD(wparam);

@@ -52,6 +52,8 @@ class AutoTypePicker {
   void Unlock();
   void PickIndex(int index);
   void PickCurrentOrFirst();
+  void DrawListItem(DRAWITEMSTRUCT* dis);
+  bool IsMatchItem(const Item& item) const;
 
   flutter::MethodChannel<flutter::EncodableValue>* channel_;
   PickCallback on_pick_;
@@ -60,12 +62,16 @@ class AutoTypePicker {
   HWND owner_hwnd_ = nullptr;
   HWND target_hwnd_ = nullptr;
   HWND search_edit_ = nullptr;
+  HWND context_label_ = nullptr;
   HWND status_label_ = nullptr;
   HWND unlock_btn_ = nullptr;
   HWND refresh_btn_ = nullptr;
   HWND fill_btn_ = nullptr;
   HWND list_box_ = nullptr;
   HFONT font_ = nullptr;
+  HFONT title_font_ = nullptr;
+  HFONT sub_font_ = nullptr;
+  HFONT badge_font_ = nullptr;
 
   WNDPROC old_edit_proc_ = nullptr;
   WNDPROC old_list_proc_ = nullptr;
