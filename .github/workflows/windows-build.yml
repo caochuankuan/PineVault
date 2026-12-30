@@ -157,3 +157,143 @@ jobs:
           name: Songxia-Windows-Setup
           path: build/installer-output/Songxia-Windows-Setup.exe
           if-no-files-found: error
+
+  build-macos:
+    name: Build macOS
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.41.9'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Install packaging tools
+        run: |
+          dart pub global activate fastforge 0.6.12
+          npm install --global appdmg@0.6.6
+
+      - name: Build macOS DMG
+        run: dart pub global run fastforge:main package --platform macos --targets dmg
+
+      - name: Rename macOS DMG
+        run: |
+          dmg_file=$(find dist -type f -name '*.dmg' -print -quit)
+          test -n "$dmg_file"
+          mv "$dmg_file" "Songxia-macOS.dmg"
+
+      - name: Package macOS app
+        run: ditto -c -k --sequesterRsrc --keepParent build/macos/Build/Products/Release/松匣.app Songxia-macOS.zip
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Songxia-macOS
+          path: |
+            Songxia-macOS.dmg
+            Songxia-macOS.zip
+          if-no-files-found: error
+
+  build-ios:
+    name: Build iOS
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.41.9'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build iOS release without code signing
+        run: flutter build ios --release --no-codesign
+
+      - name: Build AutoFill extension without code signing
+        working-directory: ios
+        run: |
+          xcodebuild -workspace Runner.xcworkspace -scheme Runner \
+            -configuration Release -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO \
+            -derivedDataPath "$GITHUB_WORKSPACE/build/ios_derived" \
+            build
+
+      - name: Embed AutoFill extension and package unsigned iOS IPA
+        run: |
+          APPEX_DIR="$GITHUB_WORKSPACE/build/ios_derived/Build/Products/Release-iphoneos/AutoFillExtension.appex"
+          test -d "$APPEX_DIR"
+          mkdir -p "build/ios/iphoneos/松匣.app/PlugIns"
+          ditto "$APPEX_DIR" "build/ios/iphoneos/松匣.app/PlugIns/AutoFillExtension.appex"
+          test -f "build/ios/iphoneos/松匣.app/PlugIns/AutoFillExtension.appex/AutoFillExtension"
+          mkdir -p ipa-stage/Payload
+          cp -R "build/ios/iphoneos/松匣.app" ipa-stage/Payload/
+          cd ipa-stage
+          zip -qry "../Songxia-iOS.ipa" Payload
+
+      - name: Upload iOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Songxia-iOS
+          path: Songxia-iOS.ipa
+          if-no-files-found: error
+
+  build-android:
+    name: Build Android
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.41.9'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Configure Android signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/pinevault-release.jks
+          cat > android/key.properties <<EOF
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=pinevault-release.jks
+          EOF
+
+      - name: Build Android release APK
+        run: flutter build apk --release
+
+      - name: Rename APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk "Songxia-Android.apk"
+
+      - name: Upload Android artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Songxia-Android
+          path: Songxia-Android.apk
+          if-no-files-found: error
