@@ -501,7 +501,7 @@ final class AutoTypePickerController: NSObject, NSWindowDelegate {
       DispatchQueue.main.async {
         guard let p = self.panel, p.isVisible else { return }
         guard let dict = response as? [String: Any], dict["unlocked"] as? Bool == true,
-              let items = dict["items"] as? [[String: String]] else {
+              let rawItems = dict["items"] as? [[String: Any]] else {
           self.isUnlockedView = false
           self.passwordField?.isHidden = false
           self.searchField?.isHidden = true
@@ -511,6 +511,13 @@ final class AutoTypePickerController: NSObject, NSWindowDelegate {
             self.panel?.makeFirstResponder(self.passwordField)
           }
           return
+        }
+        let items: [[String: String]] = rawItems.map { item in
+          [
+            "id": item["id"] as? String ?? "",
+            "title": item["title"] as? String ?? "",
+            "username": item["username"] as? String ?? "",
+          ]
         }
         self.isUnlockedView = true
         self.lastUnlockError = nil
