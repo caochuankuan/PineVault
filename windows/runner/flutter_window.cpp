@@ -236,6 +236,19 @@ bool FlutterWindow::OnCreate() {
           return;
         }
 
+        if (method == "activateMainWindow") {
+          HWND hwnd = GetHandle();
+          WriteAutoTypeLog("activateMainWindow hwnd ok");
+          if (hwnd != nullptr) {
+            ShowWindow(hwnd, SW_RESTORE);
+            ShowWindow(hwnd, SW_SHOW);
+            BringWindowToTop(hwnd);
+            SetForegroundWindow(hwnd);
+          }
+          result->Success(EncodableValue(true));
+          return;
+        }
+
         if (method == "openAutoFillSystemSettings") {
           // No Windows system autofill settings page applies here; no-op.
           result->Success(EncodableValue());

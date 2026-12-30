@@ -40,6 +40,7 @@ enum IpcRequestType {
   health,
   ping,
   unlockStatus,
+  unlock,
   search,
   getCredential,
   saveCredential,
@@ -77,12 +78,7 @@ class IpcProtocolException implements Exception {
 }
 
 /// 帧解码结果状态。
-enum IpcFrameStatus {
-  ok,
-  truncated,
-  frameTooLarge,
-  malformed,
-}
+enum IpcFrameStatus { ok, truncated, frameTooLarge, malformed }
 
 class IpcDecodedFrame {
   const IpcDecodedFrame(this.status, {this.json});
@@ -117,8 +113,9 @@ abstract final class IpcFrameCodec {
     if (frame.length < ipcHeaderBytes) {
       return const IpcDecodedFrame(IpcFrameStatus.malformed);
     }
-    final payloadLength =
-        ByteData.sublistView(frame).getUint32(0, Endian.little);
+    final payloadLength = ByteData.sublistView(
+      frame,
+    ).getUint32(0, Endian.little);
     if (payloadLength > ipcMaxFrameBytes) {
       return const IpcDecodedFrame(IpcFrameStatus.frameTooLarge);
     }
@@ -159,8 +156,7 @@ abstract final class IpcAuth {
     required String challenge,
     required String nonce,
     required String bodyJson,
-  }) =>
-      '$id\n$type\n$challenge\n$nonce\n$bodyJson';
+  }) => '$id\n$type\n$challenge\n$nonce\n$bodyJson';
 
   /// 校验请求 HMAC。任何字段缺失或不一致均返回 false（不泄露具体失败点）。
   static bool verify({

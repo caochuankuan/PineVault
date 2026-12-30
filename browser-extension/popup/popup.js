@@ -300,6 +300,17 @@ function showToast(message, isError = false) {
 
 // ---------- 事件绑定 ----------
 
+async function pollUntilUnlocked() {
+  for (let i = 0; i < 60; i++) {
+    await new Promise((r) => setTimeout(r, 1500));
+    const resp = await sendMessage({ type: MSG_IN.GET_STATUS });
+    if (resp && resp.ok && readUnlocked(resp)) {
+      await refresh();
+      return;
+    }
+  }
+}
+
 function bindEvents() {
   $('retryBtn').addEventListener('click', () => {
     void refresh();
@@ -309,8 +320,11 @@ function bindEvents() {
     btn.disabled = true;
     btn.textContent = '验证中…';
     sendMessage({ type: MSG_IN.UNLOCK }).then(async (resp) => {
-      if (resp && resp.ok) {
+      if (resp && resp.ok && (readUnlocked(resp) || resp.unlocked === true)) {
         await refresh();
+      } else if (resp && resp.ok && resp.pending === true) {
+        showToast('请在松匣窗口输入主密码完成解锁');
+        await pollUntilUnlocked();
       } else {
         showToast((resp && resp.error) || '解锁未完成', true);
       }

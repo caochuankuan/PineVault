@@ -254,6 +254,7 @@ class AutofillRuntimeCoordinator {
     required this.lookupItems,
     required this.isUnlocked,
     this.onRequestDeviceUnlock,
+    this.onExternalUnlockRequest,
     this.onSaveCredential,
     this.vaultKeyProvider,
     this.vaultFileBase64Provider,
@@ -272,6 +273,9 @@ class AutofillRuntimeCoordinator {
 
   /// 供 macOS Auto-Type 选择浮窗「解锁」按钮触发的设备解锁（Touch ID / 密码）。
   final Future<void> Function()? onRequestDeviceUnlock;
+
+  /// 外部解锁请求（浏览器插件 / 浮窗）：优先设备解锁，未开则唤起主窗口，返回 {unlocked, pending?}。
+  final Future<Map<String, Object?>> Function()? onExternalUnlockRequest;
 
   /// 浏览器扩展存密回调；为空时 IPC 存密返回失败。
   final FutureOr<bool> Function(IpcCredentialRecord record)? onSaveCredential;
@@ -346,6 +350,7 @@ class AutofillRuntimeCoordinator {
     _ipcService = LocalIpcService(
       bridge: _VaultBridgeAdapter(this),
       tokenStore: _resolvedTokenStore!,
+      onUnlockRequest: onExternalUnlockRequest,
     );
 
     if (_shouldBindUds) {
@@ -482,8 +487,7 @@ class AutofillRuntimeCoordinator {
   }
 
   /// 最近一次浏览器扩展（经 Native Host）通过 HMAC 鉴权的本地时间；未连入过为 null。
-  DateTime? get lastBrowserBridgeActivityAt =>
-      _ipcService?.lastAuthenticatedAt;
+  DateTime? get lastBrowserBridgeActivityAt => _ipcService?.lastAuthenticatedAt;
 
   // ---------------------------------------------------------------------------
   // 桌面 Auto-Type 热键 / 匹配规则（Dart → Native，经同一通道）
@@ -594,12 +598,17 @@ class AutofillRuntimeCoordinator {
     }
 
     if (call.method == 'listAutoTypeEntries') {
-      final onlyTotp = call.arguments is Map &&
-          (call.arguments as Map)['onlyTotp'] == true;
+      final onlyTotp =
+          call.arguments is Map && (call.arguments as Map)['onlyTotp'] == true;
       return _handleListAutoTypeEntries(onlyTotp: onlyTotp);
     }
     if (call.method == 'unlockVaultForAutoType') {
       if (!isUnlocked()) {
+        final cb = onExternalUnlockRequest;
+        if (cb != null) {
+          final r = await cb();
+          return {'unlocked': r['unlocked'] == true || isUnlocked()};
+        }
         await onRequestDeviceUnlock?.call();
       }
       return {'unlocked': isUnlocked()};
@@ -630,13 +639,13 @@ class AutofillRuntimeCoordinator {
 
   /// 响应 macOS AutoType 回放凭据请求：按 `entryId` 优先，否则按标题模式匹配。
   Map<String, dynamic> _handleListAutoTypeEntries({bool onlyTotp = false}) {
-    if (!isUnlocked()) return {'unlocked': false, 'items': <Map<String, String>>[]};
+    if (!isUnlocked()) {
+      return {'unlocked': false, 'items': <Map<String, String>>[]};
+    }
     final items = [
       for (final item in _synchronousItems())
         if (item.type == VaultItemType.login &&
-            (onlyTotp
-                ? item.totp != null
-                : item.password.isNotEmpty))
+            (onlyTotp ? item.totp != null : item.password.isNotEmpty))
           {'id': item.id, 'title': item.title, 'username': item.username},
     ];
     return {'unlocked': true, 'items': items};

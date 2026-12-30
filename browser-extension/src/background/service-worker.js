@@ -283,14 +283,18 @@ async function handleGetStatus() {
   return buildOkResponse({ unlocked });
 }
 
-/** PV_UNLOCK：请求 Native Host 在本地弹 Touch ID 解锁密码库（独立模式无需主 App）。 */
+/** PV_UNLOCK：请求 Native Host 解锁（Mac 独立版本地验证；桥接模式走设备验证或唤起主 App）。 */
 async function handleUnlock() {
   const resp = await requestNative(
     { type: NATIVE_MESSAGE_TYPE.UNLOCK, params: {} },
     null,
     90000,
   );
-  if (resp && resp.ok !== false) return buildOkResponse({ unlocked: true });
+  const unlocked = !!(resp && (resp.unlocked === true || resp.status === 'unlocked'));
+  if (unlocked) return buildOkResponse({ unlocked: true });
+  if (resp && resp.ok !== false && resp.pending === true) {
+    return buildOkResponse({ unlocked: false, pending: true });
+  }
   return buildErrorResponse(
     (resp && resp.code) || 'UNLOCK_FAILED',
     (resp && resp.error) || '解锁失败或已取消验证',

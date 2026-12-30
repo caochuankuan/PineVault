@@ -26,6 +26,14 @@ class VaultFileService {
     throw const FileSystemException('松匣密码库文件不存在。');
   }
 
+  /// 删除本地保险库文件（当前库、备份与临时文件），用于重置新建。
+  Future<void> deleteAll() async {
+    final files = await _files();
+    for (final f in [files.current, files.backup, files.temporary]) {
+      if (await f.exists()) await f.delete();
+    }
+  }
+
   Future<void> write(String contents) async {
     final files = await _files();
     await files.directory.create(recursive: true);

@@ -186,6 +186,19 @@ class VaultViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 清除本机旧保险库与设备解锁绑定，回到新建保险库流程。
+  Future<void> resetToNewVault() async {
+    try {
+      await _deviceUnlockService.disable();
+    } catch (_) {
+      // 旧设备解锁标记清理失败不阻塞本地库重置。
+    }
+    await _repository.deleteLocalVault();
+    _automaticDeviceUnlock = true;
+    _deviceUnlockEnabled = false;
+    await initialize();
+  }
+
   Future<void> createVault(String masterPassword) async {
     final succeeded = await _runBusy(
       busyState: VaultAppState.creating,
@@ -205,9 +218,7 @@ class VaultViewModel extends ChangeNotifier {
       _automaticDeviceUnlock = true;
       if (_enableVaultSync) {
         _startPeriodicSync();
-        unawaited(
-          _performSync(trigger: '解锁自动同步', quietIfUnconfigured: true),
-        );
+        unawaited(_performSync(trigger: '解锁自动同步', quietIfUnconfigured: true));
       }
     }
   }
@@ -230,9 +241,7 @@ class VaultViewModel extends ChangeNotifier {
       notifyListeners();
       if (_enableVaultSync) {
         _startPeriodicSync();
-        unawaited(
-          _performSync(trigger: '解锁自动同步', quietIfUnconfigured: true),
-        );
+        unawaited(_performSync(trigger: '解锁自动同步', quietIfUnconfigured: true));
       }
     } catch (error) {
       _state = VaultAppState.locked;

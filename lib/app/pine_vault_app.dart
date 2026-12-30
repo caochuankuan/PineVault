@@ -213,6 +213,7 @@ class _AppRouter extends StatelessWidget {
             busy: viewModel.state == VaultAppState.unlocking,
             errorMessage: viewModel.errorMessage,
             onUnlock: viewModel.unlock,
+            onCreateNew: viewModel.resetToNewVault,
             deviceUnlockEnabled: viewModel.deviceUnlockEnabled,
             onDeviceUnlock: viewModel.unlockWithDevice,
             automaticDeviceUnlock: viewModel.automaticDeviceUnlock,

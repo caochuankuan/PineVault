@@ -89,7 +89,11 @@ void AutoTypePicker::Show(bool totp_only, HWND target_hwnd, HWND owner_hwnd) {
   if (hwnd_ != nullptr && IsWindow(hwnd_)) {
     SetWindowTextW(hwnd_, title);
     LoadEntries();
+    ShowWindow(hwnd_, SW_SHOW);
+    SetWindowPos(hwnd_, HWND_TOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
     SetForegroundWindow(hwnd_);
+    SetFocus(search_edit_);
     return;
   }
 

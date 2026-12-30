@@ -156,9 +156,7 @@ class MinimalIndexEntryPayload {
       title: map['title'] as String? ?? '',
       username: map['username'] as String? ?? '',
       domains: List<String>.from(map['domains'] as List? ?? const []),
-      packageNames: List<String>.from(
-        map['packageNames'] as List? ?? const [],
-      ),
+      packageNames: List<String>.from(map['packageNames'] as List? ?? const []),
       hasTotp: map['hasTotp'] as bool? ?? false,
       hasPasskey: map['hasPasskey'] as bool? ?? false,
     );
@@ -266,14 +264,20 @@ class NativeAutofillBridge {
 
   /// 查询当前 macOS Auto-Type 全局热键是否已注册启用。
   static Future<bool> queryAutoTypeEnabled() async {
-    final result = await _channel.invokeMethod<Map<Object?, Object?>>('getAutoTypeHotkeyEnabled');
+    final result = await _channel.invokeMethod<Map<Object?, Object?>>(
+      'getAutoTypeHotkeyEnabled',
+    );
     return result?['enabled'] == true;
   }
 
   /// 获取 macOS 主热键与 TOTP 热键的显示文本及开关状态。
   static Future<Map<String, dynamic>> getAutoTypeHotKeySettings() async {
-    final result = await _channel.invokeMethod<Map<Object?, Object?>>('getAutoTypeHotKeySettings');
-    return result == null ? <String, dynamic>{} : Map<String, dynamic>.from(result);
+    final result = await _channel.invokeMethod<Map<Object?, Object?>>(
+      'getAutoTypeHotKeySettings',
+    );
+    return result == null
+        ? <String, dynamic>{}
+        : Map<String, dynamic>.from(result);
   }
 
   /// 弹出原生窗口让用户录入新的快捷键，返回 {'ok': bool, 'display': String}。
@@ -282,7 +286,9 @@ class NativeAutofillBridge {
       'pickAutoTypeHotKey',
       {'target': target},
     );
-    return result == null ? <String, dynamic>{'ok': false} : Map<String, dynamic>.from(result);
+    return result == null
+        ? <String, dynamic>{'ok': false}
+        : Map<String, dynamic>.from(result);
   }
 
   /// Windows 注册自定义参数的全局热键（主热键 totp=false / TOTP 热键 totp=true）。
@@ -300,6 +306,11 @@ class NativeAutofillBridge {
       },
     );
     return result ?? <String, dynamic>{'ok': false};
+  }
+
+  /// 激活并前置主窗口（浏览器扩展请求解锁、未开设备验证时引导用户输入主密码）。
+  static Future<void> activateMainWindow() async {
+    await _channel.invokeMethod<void>('activateMainWindow');
   }
 
   /// Windows 注销全局热键。

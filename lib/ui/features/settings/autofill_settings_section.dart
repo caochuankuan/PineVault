@@ -164,8 +164,9 @@ class AutofillSettingsSection extends StatefulWidget {
 }
 
 class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
-  late final AutofillPlatformKind _kind =
-      resolveAutofillKind(defaultTargetPlatform);
+  late final AutofillPlatformKind _kind = resolveAutofillKind(
+    defaultTargetPlatform,
+  );
 
   bool _syncing = false;
   bool _autoTypeEnabled = false;
@@ -182,7 +183,9 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
     _autoTypeEnabled = widget.autoTypeEnabled ?? false;
     _loadHotKeySettings();
     if (widget.onCheckBrowserBridgeStatus != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _checkBrowserBridge());
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _checkBrowserBridge(),
+      );
     }
   }
 
@@ -198,10 +201,7 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
       }
     } catch (_) {
       if (!mounted) return;
-      showAppMessage(
-        context,
-        '请手动前往：设置 → 密码与账号 / 密码与自动填充 → 自动填充服务',
-      );
+      showAppMessage(context, '请手动前往：设置 → 密码与账号 / 密码与自动填充 → 自动填充服务');
     }
   }
 
@@ -220,10 +220,7 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
     }
     if (!mounted) return;
     setState(() => _syncing = false);
-    showAppMessage(
-      context,
-      succeeded ? '保险库索引已同步到原生层' : '同步失败，请重试',
-    );
+    showAppMessage(context, succeeded ? '保险库索引已同步到原生层' : '同步失败，请重试');
   }
 
   Future<void> _requestAccessibilityPermission() async {
@@ -301,10 +298,7 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
             Icon(Icons.password_outlined, color: theme.colorScheme.primary),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(
-                '自动填充与通行密钥',
-                style: theme.textTheme.headlineSmall,
-              ),
+              child: Text('自动填充与通行密钥', style: theme.textTheme.headlineSmall),
             ),
           ],
         ),
@@ -480,8 +474,10 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
       final settings = await NativeAutofillBridge.getAutoTypeHotKeySettings();
       if (!mounted) return;
       setState(() {
-        _mainHotKeyDisplay = settings['mainDisplay']?.toString() ?? _mainHotKeyDisplay;
-        _totpHotKeyDisplay = settings['totpDisplay']?.toString() ?? _totpHotKeyDisplay;
+        _mainHotKeyDisplay =
+            settings['mainDisplay']?.toString() ?? _mainHotKeyDisplay;
+        _totpHotKeyDisplay =
+            settings['totpDisplay']?.toString() ?? _totpHotKeyDisplay;
         _autoTypeEnabled = settings['mainEnabled'] == true;
         _totpEnabled = settings['totpEnabled'] == true;
       });
@@ -556,6 +552,44 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
     });
   }
 
+  Future<void> _showHotkeyDiagnostics() async {
+    final appData = Platform.environment['APPDATA'] ?? '';
+    final file = File('$appData\\PineVault\\autotype_debug.log');
+    String content = '暂无日志（请先开启 Auto-Type 开关并按一次快捷键后再查看）';
+    if (await file.exists()) {
+      final raw = await file.readAsString();
+      content = raw.length > 12000 ? raw.substring(raw.length - 12000) : raw;
+      if (content.trim().isEmpty) {
+        content = '日志文件为空';
+      }
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('热键诊断日志'),
+        content: SizedBox(
+          width: 520,
+          height: 360,
+          child: SingleChildScrollView(child: SelectableText(content)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: content));
+              if (ctx.mounted) showAppMessage(ctx, '日志已复制，可直接发给开发者');
+            },
+            child: const Text('一键复制日志'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _toggleTotp(bool value) async {
     setState(() => _totpBusy = true);
     try {
@@ -587,7 +621,10 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
       if (ok) {
         setState(() => _totpEnabled = value);
       } else {
-        showAppMessage(context, value ? 'TOTP 快捷键开启失败，可能被其它软件占用' : 'TOTP 快捷键关闭失败');
+        showAppMessage(
+          context,
+          value ? 'TOTP 快捷键开启失败，可能被其它软件占用' : 'TOTP 快捷键关闭失败',
+        );
       }
     } finally {
       if (mounted) setState(() => _totpBusy = false);
@@ -598,10 +635,7 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _HotKeyRow(
-          hotKey: _mainHotKeyDisplay,
-          template: autoTypeTemplate,
-        ),
+        _HotKeyRow(hotKey: _mainHotKeyDisplay, template: autoTypeTemplate),
         const SizedBox(height: 12),
         Wrap(
           spacing: 10,
@@ -624,7 +658,10 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('自定义密码填充快捷键'),
-          subtitle: Text('当前：$_mainHotKeyDisplay', style: theme.textTheme.bodySmall),
+          subtitle: Text(
+            '当前：$_mainHotKeyDisplay',
+            style: theme.textTheme.bodySmall,
+          ),
           trailing: OutlinedButton(
             onPressed: () => _pickHotKey('main'),
             child: const Text('点击修改'),
@@ -633,14 +670,20 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('启用 TOTP 验证码热键'),
-          subtitle: Text('只填入所选条目的当前动态验证码（模板 {TOTP}）', style: theme.textTheme.bodySmall),
+          subtitle: Text(
+            '只填入所选条目的当前动态验证码（模板 {TOTP}）',
+            style: theme.textTheme.bodySmall,
+          ),
           value: _totpEnabled,
           onChanged: _totpBusy ? null : _toggleTotp,
         ),
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('自定义 TOTP 快捷键'),
-          subtitle: Text('当前：$_totpHotKeyDisplay', style: theme.textTheme.bodySmall),
+          subtitle: Text(
+            '当前：$_totpHotKeyDisplay',
+            style: theme.textTheme.bodySmall,
+          ),
           trailing: OutlinedButton(
             onPressed: () => _pickHotKey('totp'),
             child: const Text('点击修改'),
@@ -660,10 +703,7 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _HotKeyRow(
-          hotKey: _mainHotKeyDisplay,
-          template: autoTypeTemplate,
-        ),
+        _HotKeyRow(hotKey: _mainHotKeyDisplay, template: autoTypeTemplate),
         const SizedBox(height: 8),
         Text(
           '按热键弹出候选选择列表：当前窗口匹配的条目自动置顶，手动选择后再填入，不会乱填。'
@@ -682,7 +722,10 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('自定义密码填充快捷键'),
-          subtitle: Text('当前：$_mainHotKeyDisplay', style: theme.textTheme.bodySmall),
+          subtitle: Text(
+            '当前：$_mainHotKeyDisplay',
+            style: theme.textTheme.bodySmall,
+          ),
           trailing: OutlinedButton(
             onPressed: () => _pickHotKey('main'),
             child: const Text('点击修改'),
@@ -691,17 +734,31 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('启用 TOTP 验证码热键'),
-          subtitle: Text('只填入所选条目的当前动态验证码（模板 {TOTP}）', style: theme.textTheme.bodySmall),
+          subtitle: Text(
+            '只填入所选条目的当前动态验证码（模板 {TOTP}）',
+            style: theme.textTheme.bodySmall,
+          ),
           value: _totpEnabled,
           onChanged: _totpBusy ? null : _toggleTotp,
         ),
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('自定义 TOTP 快捷键'),
-          subtitle: Text('当前：$_totpHotKeyDisplay', style: theme.textTheme.bodySmall),
+          subtitle: Text(
+            '当前：$_totpHotKeyDisplay',
+            style: theme.textTheme.bodySmall,
+          ),
           trailing: OutlinedButton(
             onPressed: () => _pickHotKey('totp'),
             child: const Text('点击修改'),
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _showHotkeyDiagnostics,
+            icon: const Icon(Icons.bug_report_outlined, size: 18),
+            label: const Text('查看热键诊断日志'),
           ),
         ),
       ],
@@ -752,17 +809,15 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
           ),
           const SizedBox(height: 16),
         ],
-        Text(
-          switch (_kind) {
-            AutofillPlatformKind.macOS =>
-              '手动安装备用方式（一键安装不可用时）：运行 scripts/browser_host/install_macos.sh 安装 Native Host，'
-                  '在开发者模式加载 browser-extension/ 并将其 ID 加入 allowed_origins。',
-            AutofillPlatformKind.windows =>
-              '手动备用方式：浏览器扩展页开启「开发者模式」后，点「加载已解压的扩展程序」选择下方释放出的扩展文件夹。'
-                  'Chrome / Edge 首次加载需确认一次，之后固定扩展 ID 不变。',
-            _ => '',
-          },
-        ),
+        Text(switch (_kind) {
+          AutofillPlatformKind.macOS =>
+            '手动安装备用方式（一键安装不可用时）：运行 scripts/browser_host/install_macos.sh 安装 Native Host，'
+                '在开发者模式加载 browser-extension/ 并将其 ID 加入 allowed_origins。',
+          AutofillPlatformKind.windows =>
+            '手动备用方式：浏览器扩展页开启「开发者模式」后，点「加载已解压的扩展程序」选择下方释放出的扩展文件夹。'
+                'Chrome / Edge 首次加载需确认一次，之后固定扩展 ID 不变。',
+          _ => '',
+        }),
         const SizedBox(height: 8),
         Text(
           '密码不写入浏览器 storage；扩展仅做条目匹配建议，明文凭据留在本地保险库内。',
@@ -773,7 +828,11 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
         const SizedBox(height: 12),
         Row(
           children: [
-            Icon(statusIcon, size: 18, color: theme.colorScheme.onSurfaceVariant),
+            Icon(
+              statusIcon,
+              size: 18,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -821,11 +880,7 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
 
 /// 分组卡片：标题 + 浅色容器，圆角与项目现有设置风格一致。
 class _SectionCard extends StatelessWidget {
-  const _SectionCard({
-    required this.title,
-    required this.child,
-    this.icon,
-  });
+  const _SectionCard({required this.title, required this.child, this.icon});
 
   final String title;
   final IconData? icon;
@@ -907,7 +962,6 @@ class _HotKeyRow extends StatelessWidget {
     );
   }
 }
-
 
 /// Windows 快捷键录入对话框：监听真实按键组合（Ctrl/Alt/Shift/Win + 非修饰键）。
 class _WinHotKeyCaptureDialog extends StatefulWidget {

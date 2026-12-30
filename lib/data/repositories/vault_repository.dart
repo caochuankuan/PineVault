@@ -622,6 +622,12 @@ class VaultRepository {
     _envelope = updated;
   }
 
+  /// 删除本地加密保险库并清空当前会话（不触碰云端）。
+  Future<void> deleteLocalVault() async {
+    lock();
+    await _fileService.deleteAll();
+  }
+
   void lock() {
     _sessionVersion++;
     _key?.dispose();

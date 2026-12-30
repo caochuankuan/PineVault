@@ -241,6 +241,7 @@ class LocalIpcService {
     required this.bridge,
     required IpcTokenStore tokenStore,
     this.challengeTtl = const Duration(seconds: 30),
+    this.onUnlockRequest,
   }) : _tokenStore = tokenStore;
 
   final VaultBridge bridge;
@@ -248,6 +249,9 @@ class LocalIpcService {
   final _ChallengeRegistry _challenges = _ChallengeRegistry();
   final _AsyncMutex _mutex = _AsyncMutex();
   final Duration challengeTtl;
+
+  /// 外部（浏览器扩展）请求解锁回调：返回 `unlocked` 与可选 `pending`。
+  final Future<Map<String, Object?>> Function()? onUnlockRequest;
 
   List<int>? _token;
   DateTime? _lastAuthenticatedAt;
@@ -299,6 +303,7 @@ class LocalIpcService {
         return _health(request);
       case IpcRequestType.ping:
       case IpcRequestType.unlockStatus:
+      case IpcRequestType.unlock:
       case IpcRequestType.search:
       case IpcRequestType.getCredential:
       case IpcRequestType.saveCredential:
@@ -331,6 +336,12 @@ class LocalIpcService {
           body: {'unlocked': unlocked},
           issueChallenge: true,
         );
+      case IpcRequestType.unlock:
+        final cb = onUnlockRequest;
+        final Map<String, Object?> body = cb != null
+            ? await cb()
+            : {'unlocked': await bridge.isUnlocked()};
+        return _respond(request, body: body, issueChallenge: true);
       case IpcRequestType.search:
         if (!await bridge.isUnlocked()) return _locked(request);
         final query = request.body['query']?.toString() ?? '';
@@ -466,7 +477,8 @@ class LocalIpcService {
     // 非握手请求处理期间 challenge 已被消费（含鉴权失败、locked、notFound 等错误分支）。
     // 必须在响应里下发新的一次性 challenge，否则长驻 Native Host / Windows pipe 会话
     // 在第一次锁定/错误响应后永久陷入 challengeInvalid / unauthorized 死锁。
-    final shouldIssueChallenge = issueChallenge ||
+    final shouldIssueChallenge =
+        issueChallenge ||
         (request.type != IpcRequestType.hello &&
             request.type != IpcRequestType.health);
     String? challenge;

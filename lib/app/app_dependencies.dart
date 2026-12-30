@@ -1,11 +1,13 @@
 import 'dart:convert';
 
+import 'dart:io';
 import 'package:sodium_libs/sodium_libs_sumo.dart';
 
 import '../data/repositories/vault_repository.dart';
 import '../data/repositories/backup_repository.dart';
 import '../data/repositories/webdav_repository.dart';
 import '../data/serialization/vault_codec.dart';
+import '../data/services/native_autofill_service.dart';
 import '../data/services/autofill_runtime_coordinator.dart';
 import '../data/services/crypto_service.dart';
 import '../data/services/backup_state_service.dart';
@@ -84,6 +86,24 @@ class AppDependencies {
       lookupItems: () => repository.vault?.items ?? const [],
       isUnlocked: () => vaultViewModel.state == VaultAppState.unlocked,
       onRequestDeviceUnlock: () => vaultViewModel.unlockWithDevice(),
+      onExternalUnlockRequest: () async {
+        if (vaultViewModel.state == VaultAppState.unlocked) {
+          return {'unlocked': true};
+        }
+        if (vaultViewModel.deviceUnlockEnabled) {
+          await vaultViewModel.unlockWithDevice();
+          if (vaultViewModel.state == VaultAppState.unlocked) {
+            return {'unlocked': true};
+          }
+        }
+        if (Platform.isWindows) {
+          await NativeAutofillBridge.activateMainWindow();
+        }
+        return {
+          'unlocked': vaultViewModel.state == VaultAppState.unlocked,
+          'pending': true,
+        };
+      },
       vaultKeyProvider: () {
         final bytes = repository.exportSessionVaultKeyBytes();
         if (bytes == null) return null;

@@ -13,6 +13,7 @@ class UnlockScreen extends StatefulWidget {
     required this.onDeviceUnlock,
     this.automaticDeviceUnlock = true,
     this.errorMessage,
+    this.onCreateNew,
   });
 
   final bool busy;
@@ -21,6 +22,7 @@ class UnlockScreen extends StatefulWidget {
   final bool deviceUnlockEnabled;
   final Future<void> Function() onDeviceUnlock;
   final bool automaticDeviceUnlock;
+  final Future<void> Function()? onCreateNew;
 
   @override
   State<UnlockScreen> createState() => _UnlockScreenState();
@@ -129,6 +131,14 @@ class _UnlockScreenState extends State<UnlockScreen> {
                         label: const Text('使用设备验证解锁'),
                       ),
                     ],
+                    if (widget.onCreateNew != null) ...[
+                      const SizedBox(height: 8),
+                      TextButton(
+                        key: const Key('unlock-create-new-vault'),
+                        onPressed: widget.busy ? null : _confirmCreateNew,
+                        child: const Text('忘记主密码？新建保险库'),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -137,6 +147,34 @@ class _UnlockScreenState extends State<UnlockScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _confirmCreateNew() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('新建保险库？'),
+        content: const Text(
+          '此操作会删除本机上当前的密码库与设备解锁绑定（本机数据无法找回）。如果你在其他设备或云盘有同步/备份，之后仍可从备份恢复。确定继续吗？',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('删除并新建'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await widget.onCreateNew?.call();
+    }
   }
 
   Future<void> _submit() async {
