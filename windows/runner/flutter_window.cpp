@@ -2,13 +2,14 @@
 
 #include <optional>
 
-#include <cstdlib>
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include <flutter/encodable_value.h>
 #include <flutter/method_channel.h>
+#include <flutter/method_result.h>
 #include <flutter/standard_method_codec.h>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -26,6 +27,22 @@ using flutter::EncodableMap;
 using flutter::EncodableValue;
 
 namespace autotype = pinevault::autotype;
+
+// Adapts a C++ lambda to flutter::MethodResult for MethodChannel::InvokeMethod replies.
+class ReplyCallbackResult : public flutter::MethodResult<EncodableValue> {
+ public:
+  explicit ReplyCallbackResult(std::function<void(const EncodableValue*)> cb)
+      : cb_(std::move(cb)) {}
+
+ protected:
+  void SuccessInternal(const EncodableValue* result) override { cb_(result); }
+  void ErrorInternal(const std::string&, const std::string&,
+                     const EncodableValue*) override { cb_(nullptr); }
+  void NotImplementedInternal() override { cb_(nullptr); }
+
+ private:
+  std::function<void(const EncodableValue*)> cb_;
+};
 namespace bp = pinevault::autotype::bridge_parser;
 
 // Maps a native ControllerStatus to the status string surfaced to Dart.
@@ -59,9 +76,10 @@ const char* AutoTypeStatusCode(autotype::ControllerStatus status) {
 // windows_transport.rs).
 std::wstring ResolvePipeName() {
 #ifdef _WIN32
-  const wchar_t* env = _wgetenv(L"PINEVAULT_PIPE_NAME");
-  if (env != nullptr && env[0] != L'\0') {
-    return std::wstring(env);
+  wchar_t buf[32767];
+  DWORD len = GetEnvironmentVariableW(L"PINEVAULT_PIPE_NAME", buf, 32767);
+  if (len > 0 && len < 32767) {
+    return std::wstring(buf, len);
   }
 #endif
   return L"\\\\.\\pipe\\pinevault_bridge";
@@ -140,7 +158,7 @@ bool FlutterWindow::OnCreate() {
              std::unique_ptr<flutter::MethodResult<EncodableValue>> result) {
         const std::string& method = call.method_name();
         const EncodableMap* args =
-            std::get_if<EncodableMap>(&call.arguments());
+            std::get_if<EncodableMap>(call.arguments());
 
         // ---- NativeAutofillBridge methods (Dart -> Native) -----------------
 
@@ -427,16 +445,17 @@ void FlutterWindow::OnPipeFrame(uint64_t conn_id,
   // The reply (a response frame as Uint8List) arrives back on the platform
   // thread; DeliverResponse is thread-safe and ignores stale connection ids.
   bridge_channel_->InvokeMethod(
-      "handleIpcFrame", EncodableValue(std::move(args)),
-      [this, conn_id, request_tag](const EncodableValue* reply) {
+      "handleIpcFrame", std::make_unique<EncodableValue>(std::move(args)),
+      std::make_unique<ReplyCallbackResult>(
+          [this, conn_id, request_tag](const EncodableValue* reply) {
         if (!pipe_server_) return;
         const std::vector<uint8_t>* response =
             reply != nullptr ? std::get_if<std::vector<uint8_t>>(reply)
                              : nullptr;
-        if (response != nullptr && !response->empty()) {
-          pipe_server_->DeliverResponse(conn_id, request_tag, *response);
-        }
-      });
+          if (response != nullptr && !response->empty()) {
+            pipe_server_->DeliverResponse(conn_id, request_tag, *response);
+          }
+        }));
 }
 
 void FlutterWindow::OnHotkeyTriggered() {
@@ -446,8 +465,9 @@ void FlutterWindow::OnHotkeyTriggered() {
   // replies with a run spec map (see integration contract below) or null to
   // abort. The reply callback runs on the platform thread.
   bridge_channel_->InvokeMethod(
-      "onHotkeyTriggered", EncodableValue(EncodableMap()),
-      [this](const EncodableValue* reply) {
+      "onHotkeyTriggered", std::make_unique<EncodableValue>(EncodableMap()),
+      std::make_unique<ReplyCallbackResult>(
+          [this](const EncodableValue* reply) {
         if (!auto_type_) return;
         const EncodableMap* spec =
             reply != nullptr ? std::get_if<EncodableMap>(reply) : nullptr;
@@ -474,7 +494,7 @@ void FlutterWindow::OnHotkeyTriggered() {
         }
 
         auto_type_->RunAgainstForeground(parsed.actions, BuildMatcher(rules));
-      });
+      }));
 }
 
 LRESULT
