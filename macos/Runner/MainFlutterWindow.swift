@@ -339,6 +339,8 @@ final class AutoTypePickerController: NSObject, NSWindowDelegate {
   var isPickerShowing: Bool { panel?.isVisible == true }
   private var panel: NSPanel?
   private var searchField: NSTextField?
+  private var passwordField: NSSecureTextField?
+  private var lastUnlockError: String?
   private var scrollView: NSScrollView?
   private var documentView: FlippedView?
   private var statusLabel: NSTextField?
@@ -400,6 +402,14 @@ final class AutoTypePickerController: NSObject, NSWindowDelegate {
     field.action = #selector(pickFirst)
     content.addSubview(field)
 
+    let passwordField = NSSecureTextField(frame: NSRect(x: 14, y: contentHeight - 44, width: contentWidth - 28, height: 28))
+    passwordField.placeholderString = "输入主密码后回车解锁（留空点下方解锁走 Touch ID）"
+    passwordField.font = NSFont.systemFont(ofSize: 13)
+    passwordField.target = self
+    passwordField.action = #selector(unlockTapped)
+    passwordField.isHidden = true
+    content.addSubview(passwordField)
+
     let status = NSTextField(frame: NSRect(x: 16, y: contentHeight - 88, width: 208, height: 22))
     status.stringValue = "正在读取状态…"
     status.font = NSFont.systemFont(ofSize: 11)
@@ -438,12 +448,15 @@ final class AutoTypePickerController: NSObject, NSWindowDelegate {
     NotificationCenter.default.removeObserver(self, name: NSApplication.didBecomeActiveNotification, object: NSApp)
     NotificationCenter.default.addObserver(self, selector: #selector(onAppBecameActive), name: NSApplication.didBecomeActiveNotification, object: NSApp)
     self.searchField = field
+    self.passwordField = passwordField
+    self.lastUnlockError = nil
     self.scrollView = scrollView
     self.documentView = doc
     self.statusLabel = status
     self.unlockButton = unlockBtn
     self.refreshButton = refreshBtn
     field.stringValue = ""
+    passwordField.stringValue = ""
     allItems = []
     filteredItems = []
     isUnlockedView = false
@@ -490,13 +503,20 @@ final class AutoTypePickerController: NSObject, NSWindowDelegate {
         guard let dict = response as? [String: Any], dict["unlocked"] as? Bool == true,
               let items = dict["items"] as? [[String: String]] else {
           self.isUnlockedView = false
-          self.statusLabel?.stringValue = "密码库未解锁"
+          self.passwordField?.isHidden = false
+          self.searchField?.isHidden = true
+          self.statusLabel?.stringValue = self.lastUnlockError ?? "密码库未解锁"
           if showPlaceholder {
-            self.renderList(placeholder: "密码库未解锁：点上方「解锁」验证（或去主窗口输密码后自动刷新）")
+            self.renderList(placeholder: "输入主密码后回车解锁，或点上方「解锁」尝试 Touch ID")
+            self.panel?.makeFirstResponder(self.passwordField)
           }
           return
         }
         self.isUnlockedView = true
+        self.lastUnlockError = nil
+        self.passwordField?.stringValue = ""
+        self.passwordField?.isHidden = true
+        self.searchField?.isHidden = false
         self.statusLabel?.stringValue = "已解锁 · \(items.count) 个可选条目"
         self.allItems = items
         self.applyFilter()
@@ -509,19 +529,25 @@ final class AutoTypePickerController: NSObject, NSWindowDelegate {
       loadEntries(showPlaceholder: true)
       return
     }
+    let pwd = passwordField?.stringValue ?? ""
+    passwordField?.stringValue = ""
+    let usePassword = !pwd.isEmpty
     unlockButton?.isEnabled = false
     unlockButton?.title = "验证中…"
-    sharedAutofillBridge?.bridgeChannel?.invokeMethod("unlockVaultForAutoType", arguments: nil) { [weak self] result in
+    let method = usePassword ? "unlockVaultWithPassword" : "unlockVaultForAutoType"
+    let args: Any? = usePassword ? ["password": pwd] : nil
+    sharedAutofillBridge?.bridgeChannel?.invokeMethod(method, arguments: args) { [weak self] result in
       guard let self = self else { return }
       DispatchQueue.main.async {
         self.unlockButton?.isEnabled = true
         self.unlockButton?.title = "解锁"
         guard let p = self.panel, p.isVisible else { return }
         if let dict = result as? [String: Any], dict["unlocked"] as? Bool == true {
+          self.lastUnlockError = nil
           self.loadEntries(showPlaceholder: true)
         } else {
+          self.lastUnlockError = usePassword ? "主密码错误或解锁失败，请重试" : "Touch ID 未完成，可输入主密码回车解锁"
           self.loadEntries(showPlaceholder: true)
-          self.statusLabel?.stringValue = "未完成解锁，可点解锁重试"
         }
       }
     }
