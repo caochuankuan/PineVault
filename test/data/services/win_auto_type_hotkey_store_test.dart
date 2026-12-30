@@ -94,7 +94,7 @@ void main() {
       expect(coord.autoTypeEnabled, isFalse);
     } finally {
       // ignore: no_leading_underscores_for_local_identifiers
-      if (coordToDispose != null) coordToDispose!.dispose();
+      coordToDispose?.dispose();
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
         const MethodChannel(NativeAutofillBridge.channelName),

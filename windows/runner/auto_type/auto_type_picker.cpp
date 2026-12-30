@@ -143,7 +143,7 @@ void AutoTypePicker::BuildControls() {
   auto make_ctrl = [&](const wchar_t* cls, const wchar_t* text, DWORD style,
                        int x, int y, int w, int h, int id) {
     HWND c = CreateWindowExW(0, cls, text, style | WS_CHILD | WS_VISIBLE, x, y, w,
-                             h, hwnd_, reinterpret_cast<HMENU>(id), inst,
+                             h, hwnd_, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), inst,
                              nullptr);
     if (font_ != nullptr) {
       SendMessageW(c, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
