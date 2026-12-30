@@ -1,10 +1,13 @@
-//! macOS 本地独立只读密码库：不依赖松匣主 App 运行。
+//! macOS / Windows 本地独立只读密码库：不依赖松匣主 App 运行。
 //!
-//! 解锁：调用 Swift 桥（Secure Enclave ECDH + AES-GCM）弹系统 Touch ID 解出 vaultKey；
+//! 解锁：macOS 调用 Swift 桥（Secure Enclave）弹 Touch ID 解出 vaultKey；
+//!       Windows 用 DPAPI 解本机 `vault_key.dpapi`（绑定当前 Windows 用户）得到 vaultKey。
 //! 读库：复用 `pinevault_core` 解密 `vault.pvlt`，内存缓存条目并处理 10 分钟闲置自动锁定。
 
+#[cfg(target_os = "macos")]
 use std::ffi::CStr;
 use std::io::{self, BufReader, BufWriter, Write};
+#[cfg(target_os = "macos")]
 use std::os::raw::c_char;
 use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -20,6 +23,7 @@ use crate::protocol::{
 
 const IDLE_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 
+#[cfg(target_os = "macos")]
 extern "C" {
     fn pv_se_unwrap_vault_key() -> *mut c_char;
     fn pv_se_free_string(ptr: *mut c_char);
@@ -35,14 +39,23 @@ struct LocalVault {
 
 impl LocalVault {
     fn new() -> Self {
-        let home = std::env::var("HOME").unwrap_or_default();
+        #[cfg(target_os = "macos")]
+        let vault_path = {
+            let home = std::env::var("HOME").unwrap_or_default();
+            PathBuf::from(home)
+                .join("Library/Application Support/app.pinevault.client/PineVault/vault.pvlt")
+        };
+        #[cfg(windows)]
+        let vault_path = {
+            let appdata = std::env::var("APPDATA").unwrap_or_default();
+            PathBuf::from(appdata).join("松匣/松匣/PineVault/vault.pvlt")
+        };
         Self {
             vault: None,
             key_b64: String::new(),
             mtime: None,
             last_active: Instant::now(),
-            vault_path: PathBuf::from(home)
-                .join("Library/Application Support/app.pinevault.client/PineVault/vault.pvlt"),
+            vault_path,
         }
     }
 
@@ -77,6 +90,7 @@ impl LocalVault {
         }
     }
 
+    #[cfg(target_os = "macos")]
     fn unlock(&mut self) -> Result<(), String> {
         let ptr = unsafe { pv_se_unwrap_vault_key() };
         if ptr.is_null() {
@@ -100,6 +114,21 @@ impl LocalVault {
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_string();
+        let bytes = std::fs::read(&self.vault_path)
+            .map_err(|e| format!("读取密码库文件失败：{e}"))?;
+        let unlocked = pinevault_core::unlock_with_key(&bytes, &key_b64)
+            .map_err(|e| format!("密码库解密失败：{e}"))?;
+
+        self.vault = Some(unlocked);
+        self.key_b64 = key_b64;
+        self.mtime = self.file_mtime();
+        self.last_active = Instant::now();
+        Ok(())
+    }
+
+    #[cfg(windows)]
+    fn unlock(&mut self) -> Result<(), String> {
+        let key_b64 = read_windows_dpapi_key()?;
         let bytes = std::fs::read(&self.vault_path)
             .map_err(|e| format!("读取密码库文件失败：{e}"))?;
         let unlocked = pinevault_core::unlock_with_key(&bytes, &key_b64)
@@ -302,6 +331,49 @@ impl LocalVault {
                 }
             }),
         )
+    }
+}
+
+
+#[cfg(windows)]
+fn read_windows_dpapi_key() -> Result<String, String> {
+    use windows_sys::Win32::Foundation::LocalFree;
+    use windows_sys::Win32::Security::Cryptography::{
+        CryptUnprotectData, CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN,
+    };
+
+    let appdata = std::env::var("APPDATA").map_err(|e| e.to_string())?;
+    let path = PathBuf::from(appdata).join("PineVault/vault_key.dpapi");
+    let blob = std::fs::read(&path).map_err(|_| {
+        "本机尚未保存解锁密钥，请先在松匣主 App 中用主密码解锁一次后再试".to_string()
+    })?;
+    if blob.is_empty() {
+        return Err("本机解锁密钥为空，请先在松匣主 App 中用主密码解锁一次".to_string());
+    }
+
+    unsafe {
+        let input = CRYPT_INTEGER_BLOB {
+            cbData: blob.len() as u32,
+            pbData: blob.as_ptr() as *mut u8,
+        };
+        let mut output = CRYPT_INTEGER_BLOB { cbData: 0, pbData: std::ptr::null_mut() };
+        let ok = CryptUnprotectData(
+            &input,
+            std::ptr::null_mut(),
+            std::ptr::null(),
+            std::ptr::null(),
+            std::ptr::null(),
+            CRYPTPROTECT_UI_FORBIDDEN,
+            &mut output,
+        );
+        if ok == 0 || output.pbData.is_null() || output.cbData == 0 {
+            return Err("本机解锁密钥解封失败，请在松匣主 App 中重新解锁一次".to_string());
+        }
+        let raw = std::slice::from_raw_parts(output.pbData, output.cbData as usize).to_vec();
+        LocalFree(output.pbData as *mut _);
+        String::from_utf8(raw)
+            .map(|s| s.trim().to_string())
+            .map_err(|e| format!("解锁密钥编码无效：{e}"))
     }
 }
 

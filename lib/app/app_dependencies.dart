@@ -1,13 +1,11 @@
 import 'dart:convert';
 
-import 'dart:io';
 import 'package:sodium_libs/sodium_libs_sumo.dart';
 
 import '../data/repositories/vault_repository.dart';
 import '../data/repositories/backup_repository.dart';
 import '../data/repositories/webdav_repository.dart';
 import '../data/serialization/vault_codec.dart';
-import '../data/services/native_autofill_service.dart';
 import '../data/services/autofill_runtime_coordinator.dart';
 import '../data/services/crypto_service.dart';
 import '../data/services/backup_state_service.dart';
@@ -96,13 +94,14 @@ class AppDependencies {
             return {'unlocked': true};
           }
         }
-        if (Platform.isWindows) {
-          await NativeAutofillBridge.activateMainWindow();
-        }
+        // Never bring the main window to front on external unlock requests.
         return {
           'unlocked': vaultViewModel.state == VaultAppState.unlocked,
-          'pending': true,
         };
+      },
+      onPasswordUnlockRequest: (password) async {
+        await vaultViewModel.unlock(password);
+        return vaultViewModel.state == VaultAppState.unlocked;
       },
       vaultKeyProvider: () {
         final bytes = repository.exportSessionVaultKeyBytes();

@@ -326,6 +326,11 @@ void AutoTypePicker::Destroy() {
                         reinterpret_cast<LONG_PTR>(old_edit_proc_));
       old_edit_proc_ = nullptr;
     }
+    if (old_password_proc_ != nullptr && password_edit_ != nullptr) {
+      SetWindowLongPtrW(password_edit_, GWLP_WNDPROC,
+                        reinterpret_cast<LONG_PTR>(old_password_proc_));
+      old_password_proc_ = nullptr;
+    }
     if (old_list_proc_ != nullptr && list_box_ != nullptr) {
       SetWindowLongPtrW(list_box_, GWLP_WNDPROC,
                         reinterpret_cast<LONG_PTR>(old_list_proc_));
@@ -339,7 +344,7 @@ void AutoTypePicker::Destroy() {
   if (title_font_ != nullptr) { DeleteObject(title_font_); title_font_ = nullptr; }
   if (sub_font_ != nullptr) { DeleteObject(sub_font_); sub_font_ = nullptr; }
   if (badge_font_ != nullptr) { DeleteObject(badge_font_); badge_font_ = nullptr; }
-  search_edit_ = unlock_btn_ = refresh_btn_ = fill_btn_ =
+  search_edit_ = password_edit_ = unlock_btn_ = refresh_btn_ = fill_btn_ =
       close_btn_ = list_box_ = nullptr;
 }
 
@@ -389,6 +394,20 @@ void AutoTypePicker::BuildControls() {
   SetPropW(search_edit_, kPropOwnerKey, this);
   SetWindowLongPtrW(search_edit_, GWLP_WNDPROC,
                     reinterpret_cast<LONG_PTR>(&AutoTypePicker::EditSubclassProc));
+
+  password_edit_ = make_ctrl(
+      L"EDIT", L"", ES_PASSWORD | ES_AUTOHSCROLL | WS_TABSTOP, 28, 75, 440, 26,
+      106);
+  SendMessageW(password_edit_, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
+  SendMessageW(password_edit_, EM_SETCUEBANNER, TRUE,
+               reinterpret_cast<LPARAM>(L"输入主密码解锁密码库（回车确认）"));
+  old_password_proc_ = reinterpret_cast<WNDPROC>(
+      GetWindowLongPtrW(password_edit_, GWLP_WNDPROC));
+  SetPropW(password_edit_, kPropOwnerKey, this);
+  SetWindowLongPtrW(
+      password_edit_, GWLP_WNDPROC,
+      reinterpret_cast<LONG_PTR>(&AutoTypePicker::EditSubclassProc));
+  ShowWindow(password_edit_, SW_HIDE);
 
   unlock_btn_ = make_ctrl(L"BUTTON", L"解锁", BS_OWNERDRAW | WS_TABSTOP, 256,
                           115, 68, 30, 201);
@@ -520,8 +539,36 @@ void AutoTypePicker::LoadEntries() {
 
 void AutoTypePicker::Unlock() {
   if (channel_ == nullptr) return;
-  SetStatusText(L"正在验证解锁…");
+  wchar_t pwbuf[256] = {};
+  if (password_edit_ != nullptr &&
+      IsWindowVisible(password_edit_)) {
+    GetWindowTextW(password_edit_, pwbuf, 255);
+    SetWindowTextW(password_edit_, L"");
+  }
+  std::wstring pwd(pwbuf);
+  SecureZeroMemory(pwbuf, sizeof(pwbuf));
+
   EnableWindow(unlock_btn_, FALSE);
+  if (!pwd.empty()) {
+    SetStatusText(L"正在验证主密码…");
+    EncodableMap args;
+    args[EncodableValue("password")] = EncodableValue(ToUtf8(pwd));
+    pwd.clear();
+    channel_->InvokeMethod(
+        "unlockVaultWithPassword",
+        std::make_unique<EncodableValue>(std::move(args)),
+        std::make_unique<PickerReplyResult>(
+            [this](const EncodableValue*) {
+              if (hwnd_ == nullptr || !IsWindow(hwnd_)) return;
+              EnableWindow(unlock_btn_, TRUE);
+              LoadEntries();
+            }));
+    return;
+  }
+  pwd.clear();
+
+  // Empty password input: try system device unlock (Windows Hello) if enabled.
+  SetStatusText(L"正在验证解锁…");
   channel_->InvokeMethod(
       "unlockVaultForAutoType",
       std::make_unique<EncodableValue>(EncodableMap()),
@@ -559,7 +606,12 @@ void AutoTypePicker::ApplyFilter() {
 
   SendMessageW(list_box_, LB_RESETCONTENT, 0, 0);
   if (!unlocked_) {
-    SetStatusText(L"密码库未解锁 · 点「解锁」验证");
+    if (password_edit_ != nullptr) {
+      ShowWindow(password_edit_, SW_SHOW);
+      SetFocus(password_edit_);
+    }
+    if (search_edit_ != nullptr) ShowWindow(search_edit_, SW_HIDE);
+    SetStatusText(L"密码库未解锁 · 输入主密码解锁");
     SendMessageW(list_box_, LB_ADDSTRING, 0,
                  reinterpret_cast<LPARAM>(L"未解锁"));
     InvalidateRect(hwnd_, nullptr, FALSE);
@@ -570,6 +622,8 @@ void AutoTypePicker::ApplyFilter() {
   for (const Item& it : filtered_) {
     if (IsMatchItem(it)) ++match_count;
   }
+  if (password_edit_ != nullptr) ShowWindow(password_edit_, SW_HIDE);
+  if (search_edit_ != nullptr) ShowWindow(search_edit_, SW_SHOW);
   std::wstring status = L"共 " + std::to_wstring(filtered_.size()) + L" 项 · " +
                         std::to_wstring(match_count) + L" 项匹配当前窗口";
   SetStatusText(status);
@@ -949,6 +1003,20 @@ LRESULT CALLBACK AutoTypePicker::EditSubclassProc(HWND hwnd, UINT msg,
                                                   LPARAM lparam) {
   auto* self = static_cast<AutoTypePicker*>(
       GetPropW(hwnd, kPropOwnerKey));
+  if (self != nullptr && hwnd == self->password_edit_) {
+    if (msg == WM_KEYDOWN && wparam == VK_RETURN) {
+      self->Unlock();
+      return 0;
+    }
+    if (msg == WM_KEYDOWN && wparam == VK_ESCAPE && self->hwnd_ != nullptr) {
+      ShowWindow(self->hwnd_, SW_HIDE);
+      return 0;
+    }
+    if (self->old_password_proc_ != nullptr) {
+      return CallWindowProcW(self->old_password_proc_, hwnd, msg, wparam,
+                             lparam);
+    }
+  }
   if (self != nullptr && msg == WM_KEYDOWN) {
     if (wparam == VK_RETURN) {
       self->PickCurrentOrFirst();

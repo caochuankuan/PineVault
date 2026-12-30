@@ -22,11 +22,8 @@ serde_json = "1"
 sha2 = "0.10"
 hmac = "0.12"
 base64 = "0.22"
-
-[target.'cfg(target_os = "macos")'.dependencies]
-pinevault_core = { path = "../pinevault_core" }
 sha1 = "0.10"
-sha2 = "0.10"
+pinevault_core = { path = "../pinevault_core" }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = [
@@ -34,6 +31,7 @@ windows-sys = { version = "0.59", features = [
     "Win32_System_Pipes",
     "Win32_Storage_FileSystem",
     "Win32_Security",
+    "Win32_Security_Cryptography",
     # ReadFile/WriteFile 在 windows-sys 0.59 中归属 Win32_Storage_FileSystem 模块，
     # 但由 Win32_System_IO 特性门控，缺它会报 unresolved import。
     "Win32_System_IO",

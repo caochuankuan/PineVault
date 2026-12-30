@@ -67,6 +67,7 @@ class AutoTypePicker {
   HWND owner_hwnd_ = nullptr;
   HWND target_hwnd_ = nullptr;
   HWND search_edit_ = nullptr;
+  HWND password_edit_ = nullptr;
   HWND unlock_btn_ = nullptr;
   HWND refresh_btn_ = nullptr;
   HWND fill_btn_ = nullptr;
@@ -79,6 +80,7 @@ class AutoTypePicker {
   HFONT badge_font_ = nullptr;
 
   WNDPROC old_edit_proc_ = nullptr;
+  WNDPROC old_password_proc_ = nullptr;
   WNDPROC old_list_proc_ = nullptr;
 
   bool totp_only_ = false;

@@ -1,5 +1,8 @@
 #include "flutter_window.h"
 
+#include <shellapi.h>
+#include "resource.h"
+
 #include <optional>
 #include <fstream>
 #include <cstdio>
@@ -53,6 +56,9 @@ void WriteAutoTypeLog(const std::string& msg) {
 }
 }
 constexpr UINT kMsgAutoTypeHotkey = WM_APP + 0x2B;
+constexpr UINT kMsgTrayIcon = WM_APP + 0x33;
+constexpr UINT kTrayMenuOpen = 4101;
+constexpr UINT kTrayMenuQuit = 4102;
 constexpr UINT_PTR kFillTimerId = 0xB01;
 
 // Adapts a C++ lambda to flutter::MethodResult for MethodChannel::InvokeMethod replies.
@@ -465,7 +471,48 @@ bool FlutterWindow::OnCreate() {
   // window is shown. It is a no-op if the first frame hasn't completed yet.
   flutter_controller_->ForceRedraw();
 
+  ShowTrayIcon();
   return true;
+}
+
+void FlutterWindow::ShowTrayIcon() {
+  if (tray_icon_added_ || main_hwnd_ == nullptr) return;
+  NOTIFYICONDATAW nid{};
+  nid.cbSize = sizeof(nid);
+  nid.hWnd = main_hwnd_;
+  nid.uID = 1;
+  nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+  nid.uCallbackMessage = kMsgTrayIcon;
+  HICON icon = static_cast<HICON>(
+      LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON),
+                 IMAGE_ICON, 0, 0, LR_DEFAULTSIZE));
+  if (icon == nullptr) {
+    icon = LoadIconW(nullptr, IDI_APPLICATION);
+  }
+  nid.hIcon = icon;
+  wcscpy_s(nid.szTip, L"松匣 PineVault");
+  if (Shell_NotifyIconW(NIM_ADD, &nid)) {
+    tray_icon_added_ = true;
+  }
+}
+
+void FlutterWindow::RemoveTrayIcon() {
+  if (!tray_icon_added_) return;
+  NOTIFYICONDATAW nid{};
+  nid.cbSize = sizeof(nid);
+  nid.hWnd = main_hwnd_ != nullptr ? main_hwnd_ : GetHandle();
+  nid.uID = 1;
+  Shell_NotifyIconW(NIM_DELETE, &nid);
+  tray_icon_added_ = false;
+}
+
+void FlutterWindow::RestoreMainWindow() {
+  HWND hwnd = main_hwnd_ != nullptr ? main_hwnd_ : GetHandle();
+  if (hwnd == nullptr) return;
+  ShowWindow(hwnd, SW_RESTORE);
+  ShowWindow(hwnd, SW_SHOW);
+  SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+  SetForegroundWindow(hwnd);
 }
 
 void FlutterWindow::OnDestroy() {
@@ -603,6 +650,41 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
 
   switch (message) {
+    case WM_CLOSE:
+      // Close button hides to system tray so hotkeys and autofill keep working.
+      // Real exit is available from the tray icon right-click menu.
+      if (!allow_quit_) {
+        ShowWindow(hwnd, SW_HIDE);
+        return 0;
+      }
+      break;
+    case kMsgTrayIcon: {
+      const UINT evt = LOWORD(lparam);
+      if (evt == WM_LBUTTONUP || evt == WM_LBUTTONDBLCLK) {
+        RestoreMainWindow();
+      } else if (evt == WM_RBUTTONUP) {
+        HMENU menu = CreatePopupMenu();
+        if (menu != nullptr) {
+          AppendMenuW(menu, MF_STRING, kTrayMenuOpen, L"打开松匣");
+          AppendMenuW(menu, MF_STRING, kTrayMenuQuit, L"退出松匣");
+          POINT pt{};
+          GetCursorPos(&pt);
+          SetForegroundWindow(hwnd);
+          UINT cmd = TrackPopupMenu(menu,
+                                    TPM_RIGHTBUTTON | TPM_RETURNCMD |
+                                        TPM_NONOTIFY,
+                                    pt.x, pt.y, 0, hwnd, nullptr);
+          DestroyMenu(menu);
+          if (cmd == kTrayMenuOpen) {
+            RestoreMainWindow();
+          } else if (cmd == kTrayMenuQuit) {
+            allow_quit_ = true;
+            DestroyWindow(hwnd);
+          }
+        }
+      }
+      return 0;
+    }
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
       break;

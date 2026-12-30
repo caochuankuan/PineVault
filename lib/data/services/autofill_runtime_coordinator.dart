@@ -255,6 +255,7 @@ class AutofillRuntimeCoordinator {
     required this.isUnlocked,
     this.onRequestDeviceUnlock,
     this.onExternalUnlockRequest,
+    this.onPasswordUnlockRequest,
     this.onSaveCredential,
     this.vaultKeyProvider,
     this.vaultFileBase64Provider,
@@ -274,8 +275,11 @@ class AutofillRuntimeCoordinator {
   /// 供 macOS Auto-Type 选择浮窗「解锁」按钮触发的设备解锁（Touch ID / 密码）。
   final Future<void> Function()? onRequestDeviceUnlock;
 
-  /// 外部解锁请求（浏览器插件 / 浮窗）：优先设备解锁，未开则唤起主窗口，返回 {unlocked, pending?}。
+  /// 外部解锁请求（浏览器插件 / 浮窗）：优先设备解锁，不自动弹出主窗口。
   final Future<Map<String, Object?>> Function()? onExternalUnlockRequest;
+
+  /// Windows 浮窗内直接输入主密码解锁：成功返回 true，失败返回 false。
+  final Future<bool> Function(String password)? onPasswordUnlockRequest;
 
   /// 浏览器扩展存密回调；为空时 IPC 存密返回失败。
   final FutureOr<bool> Function(IpcCredentialRecord record)? onSaveCredential;
@@ -602,6 +606,18 @@ class AutofillRuntimeCoordinator {
           call.arguments is Map && (call.arguments as Map)['onlyTotp'] == true;
       return _handleListAutoTypeEntries(onlyTotp: onlyTotp);
     }
+    if (call.method == 'unlockVaultWithPassword') {
+      final cb = onPasswordUnlockRequest;
+      final pwd = call.arguments is Map
+          ? ((call.arguments as Map)['password']?.toString() ?? '')
+          : '';
+      if (cb == null || pwd.isEmpty) {
+        return {'unlocked': isUnlocked()};
+      }
+      final ok = await cb(pwd);
+      return {'unlocked': ok || isUnlocked()};
+    }
+
     if (call.method == 'unlockVaultForAutoType') {
       if (!isUnlocked()) {
         final cb = onExternalUnlockRequest;

@@ -72,6 +72,12 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<pinevault::autotype::AutoTypePicker> picker_;
   std::vector<pinevault::autotype::Action> pending_fill_actions_;
   HWND main_hwnd_ = nullptr;
+  bool allow_quit_ = false;
+  bool tray_icon_added_ = false;
+
+  void ShowTrayIcon();
+  void RemoveTrayIcon();
+  void RestoreMainWindow();
 
   void ShowAutoTypePicker(bool totp_only);
   void HandlePickerPick(const std::string& entry_id, HWND target_hwnd,
