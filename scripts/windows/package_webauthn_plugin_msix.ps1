@@ -146,14 +146,14 @@ try {
             "${env:ProgramFiles(x86)}\Windows Kits\10\bin",
             "${env:ProgramFiles}\Windows Kits\10\bin"
         )
+        $cmd = Get-Command $toolName -ErrorAction SilentlyContinue
+        if ($cmd) { return $cmd.Source }
         foreach ($root in $kitsRoots) {
             if (-not (Test-Path $root)) { continue }
-            $latest = Get-ChildItem $root -Directory | Sort-Object Name -Descending | Select-Object -First 1
-            if (-not $latest) { continue }
-            foreach ($arch in @("x64", "x86")) {
-                $candidate = Join-Path $latest.FullName "$arch\$toolName"
-                if (Test-Path $candidate) { return $candidate }
-            }
+            $found = Get-ChildItem $root -Recurse -Filter $toolName -ErrorAction SilentlyContinue |
+                Where-Object { $_.FullName -like "*\x64\$toolName" } |
+                Sort-Object FullName -Descending | Select-Object -First 1
+            if ($found) { return $found.FullName }
         }
         throw "未找到 $toolName（请安装 Windows SDK 10.0.26100.7175+）。"
     }
