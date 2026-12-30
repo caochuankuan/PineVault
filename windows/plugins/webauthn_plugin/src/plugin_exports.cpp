@@ -97,6 +97,7 @@ CredentialStore& internal_store() { return GlobalStore(); }
     (defined(__has_include) && __has_include(<webauthnplugin.h>) && \
      __has_include(<pluginauthenticator.h>))
 #  define PV_SDK_PLUGIN_HEADERS_AVAILABLE 1
+#  include <webauthn.h>
 #  include <webauthnplugin.h>
 #  include <pluginauthenticator.h>
 #endif
@@ -189,9 +190,9 @@ int pv_webauthn_register(const char* rpIdUtf8) {
     // builds this from a CBOR hex template; a real AAGUID must be registered
     // with the FIDO Metadata Service. Left empty here until the host supplies
     // the product AAGUID; the platform treats an empty payload as minimal info.
-    WEBAUTHN_PLUGIN_ADD_AUTHENTICATOR_OPTIONS options{};
+    WEBAUTHN_PLUGIN_ADD_AUTHENTICATOR_OPTIONS options{
+        nullptr, pvwebauthn::kPluginClsid, nullptr, nullptr, nullptr, 0, nullptr, 0, nullptr};
     options.pwszAuthenticatorName = pvwebauthn::kPluginName;
-    options.rclsid = pvwebauthn::kPluginClsid;
     options.pwszPluginRpId = rpId.empty() ? nullptr : rpId.c_str();
     options.pwszLightThemeLogoSvg = nullptr;
     options.pwszDarkThemeLogoSvg = nullptr;

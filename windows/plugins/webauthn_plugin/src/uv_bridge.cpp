@@ -26,6 +26,7 @@
 #if (defined(PV_HAS_SYSTEM_WEBAUTHNPLUGIN_H) && PV_HAS_SYSTEM_WEBAUTHNPLUGIN_H) || \
     (defined(__has_include) && __has_include(<webauthnplugin.h>) && \
      __has_include(<pluginauthenticator.h>))
+#  include <webauthn.h>
 #  include <webauthnplugin.h>
 #  include <pluginauthenticator.h>
 #else
@@ -80,9 +81,8 @@ public:
         const std::wstring wUser(userName.begin(), userName.end());
         const std::wstring wHint(displayHint.begin(), displayHint.end());
 
-        WEBAUTHN_PLUGIN_USER_VERIFICATION_REQUEST req{};
+        WEBAUTHN_PLUGIN_USER_VERIFICATION_REQUEST req{nullptr, txnId, nullptr, nullptr};
         req.hwnd = static_cast<HWND>(hwnd);
-        req.rguidTransactionId = txnId;
         req.pwszUsername = wUser.c_str();
         req.pwszDisplayHint = wHint.c_str();
 

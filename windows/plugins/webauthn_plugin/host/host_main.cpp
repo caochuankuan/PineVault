@@ -83,6 +83,7 @@ int main(int argc, char** argv) {
 #if defined(__has_include)
 #  if __has_include(<webauthnplugin.h>) && __has_include(<pluginauthenticator.h>)
 #    define PV_SDK_PLUGIN_HEADERS_AVAILABLE 1
+#    include <webauthn.h>
 #    include <webauthnplugin.h>
 #    include <pluginauthenticator.h>
 #  endif
