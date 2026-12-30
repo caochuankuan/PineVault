@@ -37,6 +37,11 @@ jobs:
         run: |
           flutter pub get
           flutter build windows --release
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "=== Re-running raw CMake INSTALL target to expose underlying error ==="
+            cmake --build build\windows\x64 --target INSTALL --config Release
+            throw "flutter build windows failed with exit $LASTEXITCODE"
+          }
           $releaseDir = "build\windows\x64\runner\Release"
           Rename-Item -Path "$releaseDir\pine_vault.exe" -NewName "Songxia.exe"
           if (-not (Test-Path "$releaseDir\Songxia.exe")) { throw "Songxia.exe missing after rename" }
