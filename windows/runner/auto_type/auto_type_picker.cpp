@@ -116,9 +116,41 @@ std::wstring RootDomain(const std::wstring& host) {
   return host.substr(prev_dot + 1);
 }
 
-// Read the Chromium address bar URL via UI Automation for domain matching.
+std::wstring ReadElementValue(IUIAutomationElement* el) {
+  if (el == nullptr) return L"";
+  IUIAutomationValuePattern* vp = nullptr;
+  std::wstring out;
+  if (SUCCEEDED(el->GetCurrentPatternAs(
+          UIA_ValuePatternId, IID_IUIAutomationValuePattern,
+          reinterpret_cast<void**>(&vp))) &&
+      vp != nullptr) {
+    BSTR text = nullptr;
+    if (SUCCEEDED(vp->get_CurrentValue(&text)) && text != nullptr) {
+      out = text;
+      SysFreeString(text);
+    }
+    vp->Release();
+  }
+  return out;
+}
+
+bool LooksLikeUrlText(const std::wstring& s) {
+  if (s.size() < 4 || s.find(L' ') != std::wstring::npos) return false;
+  return s.find(L"://") != std::wstring::npos ||
+         s.find(L"www.") == 0 || s.find(L'.') != std::wstring::npos;
+}
+
+// Read the browser address bar URL via UI Automation for domain matching.
+// Chromium keeps its full UIA tree disabled until WM_GETOBJECT(OBJID_CLIENT)
+// is sent, and fills the address bar shortly after activation.
 std::wstring ReadBrowserAddressBar(HWND hwnd) {
   if (hwnd == nullptr || !IsWindow(hwnd)) return L"";
+
+  DWORD_PTR msg_res = 0;
+  SendMessageTimeoutW(hwnd, WM_GETOBJECT, 0,
+                      static_cast<LPARAM>(OBJID_CLIENT),
+                      SMTO_ABORTIFHUNG, 300, &msg_res);
+
   HRESULT init_hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
   const bool should_uninit = SUCCEEDED(init_hr);
   std::wstring url;
@@ -135,46 +167,60 @@ std::wstring ReadBrowserAddressBar(HWND hwnd) {
       val.vt = VT_I4;
       val.lVal = UIA_EditControlTypeId;
       IUIAutomationCondition* type_cond = nullptr;
-      if (SUCCEEDED(
-              uia->CreatePropertyCondition(UIA_ControlTypePropertyId, val,
-                                           &type_cond)) &&
-          type_cond != nullptr) {
-        VariantClear(&val);
-        VariantInit(&val);
-        val.vt = VT_BSTR;
-        val.bstrVal = SysAllocString(L"addressEdit");
-        IUIAutomationCondition* id_cond = nullptr;
-        if (SUCCEEDED(uia->CreatePropertyCondition(UIA_AutomationIdPropertyId,
-                                                   val, &id_cond)) &&
-            id_cond != nullptr) {
-          IUIAutomationCondition* and_cond = nullptr;
-          if (SUCCEEDED(uia->CreateAndCondition(type_cond, id_cond, &and_cond)) &&
-              and_cond != nullptr) {
-            IUIAutomationElement* edit_el = nullptr;
-            if (SUCCEEDED(root->FindFirst(TreeScope_Descendants, and_cond,
-                                         &edit_el)) &&
-                edit_el != nullptr) {
-              IUIAutomationValuePattern* vp = nullptr;
-              if (SUCCEEDED(edit_el->GetCurrentPatternAs(
-                      UIA_ValuePatternId, IID_IUIAutomationValuePattern,
-                      reinterpret_cast<void**>(&vp))) &&
-                  vp != nullptr) {
-                BSTR text = nullptr;
-                if (SUCCEEDED(vp->get_CurrentValue(&text)) && text != nullptr) {
-                  url = text;
-                  SysFreeString(text);
-                }
-                vp->Release();
-              }
-              edit_el->Release();
-            }
-            and_cond->Release();
-          }
-          id_cond->Release();
-        }
-        type_cond->Release();
+      uia->CreatePropertyCondition(UIA_ControlTypePropertyId, val, &type_cond);
+
+      VariantClear(&val);
+      VariantInit(&val);
+      val.vt = VT_BSTR;
+      val.bstrVal = SysAllocString(L"addressEdit");
+      IUIAutomationCondition* id_cond = nullptr;
+      uia->CreatePropertyCondition(UIA_AutomationIdPropertyId, val, &id_cond);
+
+      IUIAutomationCondition* and_cond = nullptr;
+      if (type_cond != nullptr && id_cond != nullptr) {
+        uia->CreateAndCondition(type_cond, id_cond, &and_cond);
       }
       VariantClear(&val);
+
+      for (int attempt = 0; attempt < 5 && url.empty(); ++attempt) {
+        if (attempt > 0) Sleep(90);
+
+        if (and_cond != nullptr) {
+          IUIAutomationElement* edit_el = nullptr;
+          if (SUCCEEDED(root->FindFirst(TreeScope_Descendants, and_cond,
+                                       &edit_el)) &&
+              edit_el != nullptr) {
+            url = Trim(ReadElementValue(edit_el));
+            edit_el->Release();
+          }
+        }
+
+        // Fallback for Chromium forks whose address bar AutomationId differs.
+        if (url.empty() && type_cond != nullptr) {
+          IUIAutomationElementArray* arr = nullptr;
+          if (SUCCEEDED(root->FindAll(TreeScope_Descendants, type_cond, &arr)) &&
+              arr != nullptr) {
+            int count = 0;
+            arr->get_Length(&count);
+            const int limit = count < 12 ? count : 12;
+            for (int i = 0; i < limit && url.empty(); ++i) {
+              IUIAutomationElement* el = nullptr;
+              if (SUCCEEDED(arr->GetElement(i, &el)) && el != nullptr) {
+                std::wstring v = Trim(ReadElementValue(el));
+                if (LooksLikeUrlText(v)) url = v;
+                el->Release();
+              }
+            }
+            arr->Release();
+          }
+        }
+      }
+      PickerLog("ReadBrowserAddressBar result url_size=" +
+                std::to_string(url.size()) + " url=" + ToUtf8(url));
+
+      if (and_cond != nullptr) and_cond->Release();
+      if (id_cond != nullptr) id_cond->Release();
+      if (type_cond != nullptr) type_cond->Release();
       root->Release();
     }
     uia->Release();
