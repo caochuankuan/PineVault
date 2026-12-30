@@ -376,12 +376,12 @@ int CommandRegister(const CLSID& clsid) {
     std::vector<BYTE> authenticatorInfo = BuildAuthenticatorInfo();
 
 #ifdef PV_SDK_PLUGIN_HEADERS_AVAILABLE
-    WEBAUTHN_PLUGIN_ADD_AUTHENTICATOR_OPTIONS options = {};
+    WEBAUTHN_PLUGIN_ADD_AUTHENTICATOR_OPTIONS options{
+        kPluginName, clsid, nullptr, nullptr, nullptr, 0, nullptr, 0, nullptr};
 #else
-    PV_WEBAUTHN_PLUGIN_ADD_AUTHENTICATOR_OPTIONS options = {};
+    PV_WEBAUTHN_PLUGIN_ADD_AUTHENTICATOR_OPTIONS options{
+        kPluginName, clsid, nullptr, nullptr, nullptr, 0, nullptr, 0, nullptr};
 #endif
-    options.pwszAuthenticatorName = kPluginName;
-    options.rclsid = clsid;
     options.pwszPluginRpId = nullptr;          // 可选嵌套 RP id；样例传 L"contoso.com"
     options.pwszLightThemeLogoSvg = nullptr;   // 可选 base64 SVG 1.1
     options.pwszDarkThemeLogoSvg = nullptr;

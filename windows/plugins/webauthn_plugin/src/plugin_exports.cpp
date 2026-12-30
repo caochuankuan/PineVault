@@ -334,7 +334,7 @@ public:
         if (!object) return E_INVALIDARG;
         *object = nullptr;
         if (IsEqualIID(riid, IID_IUnknown) ||
-            IsEqualIID(riid, IID_IPluginAuthenticator)) {
+            IsEqualIID(riid, __uuidof(IPluginAuthenticator))) {
             *object = static_cast<IPluginAuthenticator*>(this);
             AddRef();
             return S_OK;
