@@ -5,6 +5,11 @@ on:
     branches:
       - ci/windows-build
   workflow_dispatch:
+    inputs:
+      only_macos:
+        description: 'Only build macOS (skip Windows, iOS, Android)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -13,6 +18,7 @@ jobs:
   build-windows:
     name: Build Songxia + WebAuthn plugin into one exe installer
     runs-on: windows-latest
+    if: ${{ !inputs.only_macos }}
     timeout-minutes: 45
     steps:
       - name: Checkout
@@ -210,6 +216,7 @@ jobs:
   build-ios:
     name: Build iOS
     runs-on: macos-15
+    if: ${{ !inputs.only_macos }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -258,6 +265,7 @@ jobs:
   build-android:
     name: Build Android
     runs-on: ubuntu-24.04
+    if: ${{ !inputs.only_macos }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
