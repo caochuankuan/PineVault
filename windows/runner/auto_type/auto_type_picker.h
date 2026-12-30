@@ -39,7 +39,7 @@ class AutoTypePicker {
  private:
   static LRESULT CALLBACK StaticWndProc(HWND hwnd, UINT msg, WPARAM wparam,
                                         LPARAM lparam);
-  LRESULT WndProc(UINT msg, WPARAM wparam, LPARAM lparam);
+  LRESULT WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 
   static LRESULT CALLBACK EditSubclassProc(HWND hwnd, UINT msg, WPARAM wparam,
                                            LPARAM lparam);

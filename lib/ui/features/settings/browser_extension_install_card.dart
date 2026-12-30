@@ -112,10 +112,16 @@ class _BrowserExtensionInstallCardState
       });
       await _refreshQuietly();
       if (mounted) {
-        showAppMessage(
-          context,
-          '本机通信已配置完成，请在已打开的浏览器页面加载扩展',
-        );
+        if (Platform.isWindows) {
+          await Clipboard.setData(ClipboardData(text: _installer.extensionInstallDir.replaceAll('/', '\\')));
+          if (!mounted) return;
+          await _showWindowsLoadGuide();
+        } else {
+          showAppMessage(
+            context,
+            '本机通信已配置完成，请在已打开的浏览器页面加载扩展',
+          );
+        }
       }
     } catch (e) {
       if (!mounted) return;
@@ -164,6 +170,87 @@ class _BrowserExtensionInstallCardState
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _showWindowsLoadGuide() async {
+    if (!mounted) return;
+    final winPath = _installer.extensionInstallDir.replaceAll('/', '\\');
+    final key = _selectedKeys.isNotEmpty
+        ? _selectedKeys.first
+        : BrowserExtensionInstaller.windowsBrowserKeys.first;
+    final targets = BrowserExtensionInstaller.supportedBrowsers
+        .where((b) => b.key == key);
+    final pageLabel = targets.isNotEmpty
+        ? targets.first.extensionsUrl
+        : 'chrome://extensions';
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('本机配置已完成，只差最后一步加载插件'),
+        content: SizedBox(
+          width: 460,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Chrome / Edge 安全限制：本地插件不能由软件自动装入浏览器，必须在扩展页手动确认一次。以下两步做完即可永久使用：',
+              ),
+              const SizedBox(height: 14),
+              Text('1. 切到刚打开的浏览器 $pageLabel 页面，打开右上角「开发者模式」。',
+                  style: const TextStyle(height: 1.45)),
+              const SizedBox(height: 8),
+              const Text('2. 任选一种方式加载插件：',
+                  style: TextStyle(height: 1.45, fontWeight: FontWeight.w600)),
+              const Padding(
+                padding: EdgeInsets.only(left: 14, top: 4),
+                child: Text('• 直接把刚弹出的资源管理器里选中的 chrome 文件夹拖进扩展页；\n• 或点扩展页左上角「加载已解压的扩展程序」，在弹窗地址栏按 Ctrl + V 粘贴（路径已为你复制到剪贴板）回车，选中文件夹确定。',
+                    style: TextStyle(height: 1.5)),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SelectableText(winPath,
+                          style: const TextStyle(fontSize: 12)),
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        await Clipboard.setData(ClipboardData(text: winPath));
+                        if (ctx.mounted) {
+                          showAppMessage(ctx, '扩展路径已复制');
+                        }
+                      },
+                      child: const Text('复制路径'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => _installer.openExtensionsPage(targets.first),
+            child: const Text('重新打开扩展页'),
+          ),
+          TextButton(
+            onPressed: () => _installer.revealExtensionFolder(),
+            child: const Text('打开扩展文件夹'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('我知道了'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _uninstallHost() async {

@@ -71,6 +71,7 @@ class FlutterWindow : public Win32Window {
   // Foreground candidate picker popup and deferred post-focus switch fill.
   std::unique_ptr<pinevault::autotype::AutoTypePicker> picker_;
   std::vector<pinevault::autotype::Action> pending_fill_actions_;
+  HWND main_hwnd_ = nullptr;
 
   void ShowAutoTypePicker(bool totp_only);
   void HandlePickerPick(const std::string& entry_id, HWND target_hwnd,

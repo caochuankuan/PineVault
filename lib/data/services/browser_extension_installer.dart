@@ -607,8 +607,8 @@ class BrowserExtensionInstaller {
   /// 在 Finder 中显示扩展安装目录。
   Future<void> revealExtensionFolder() async {
     if (Platform.isWindows) {
-      await _processRunner(
-          'explorer.exe', [extensionInstallDir.replaceAll('/', '\\')]);
+      final winPath = extensionInstallDir.replaceAll('/', '\\');
+      await _processRunner('explorer.exe', ['/select,$winPath']);
       return;
     }
     await _processRunner('open', ['-R', extensionInstallDir]);

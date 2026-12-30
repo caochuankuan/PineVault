@@ -1,10 +1,21 @@
 #include "auto_type_picker.h"
 
+#include <fstream>
+#include <mutex>
+
 #include <algorithm>
 #include <cwctype>
 
 namespace pinevault::autotype {
 namespace {
+void PickerLog(const std::string& m) {
+  char appdata[MAX_PATH] = {};
+  DWORD n = GetEnvironmentVariableA("APPDATA", appdata, MAX_PATH);
+  std::string base = n > 0 ? std::string(appdata, n) : "C:\\Temp";
+  CreateDirectoryA((base + "\\PineVault").c_str(), nullptr);
+  std::ofstream f(base + "\\PineVault\\autotype_debug.log", std::ios::app);
+  if (f) f << "[picker] " << m << "\n";
+}
 
 using flutter::EncodableList;
 using flutter::EncodableMap;
@@ -101,8 +112,11 @@ void AutoTypePicker::Show(bool totp_only, HWND target_hwnd, HWND owner_hwnd) {
 
   hwnd_ = CreateWindowExW(WS_EX_TOPMOST, kPickerClassName, title, style, x, y, w,
                           h, nullptr, nullptr, wc.hInstance, this);
-  if (hwnd_ == nullptr) return;
-
+  if (hwnd_ == nullptr) {
+    PickerLog("CreateWindowExW FAILED err=" + std::to_string(GetLastError()));
+    return;
+  }
+  PickerLog("CreateWindowExW OK");
   BuildControls();
   SetWindowTextW(hwnd_, title);
   LoadEntries();
@@ -232,6 +246,9 @@ void AutoTypePicker::LoadEntries() {
               }
             }
             unlocked_ = is_unlocked;
+            PickerLog(std::string("listAutoTypeEntries unlocked=") +
+                      (is_unlocked ? "1" : "0") + " count=" +
+                      std::to_string(all_items_.size()));
             ApplyFilter();
           }));
 }
@@ -355,11 +372,11 @@ LRESULT CALLBACK AutoTypePicker::StaticWndProc(HWND hwnd, UINT msg,
     self = reinterpret_cast<AutoTypePicker*>(
         GetWindowLongPtrW(hwnd, GWLP_USERDATA));
   }
-  if (self != nullptr) return self->WndProc(msg, wparam, lparam);
+  if (self != nullptr) return self->WndProc(hwnd, msg, wparam, lparam);
   return DefWindowProcW(hwnd, msg, wparam, lparam);
 }
 
-LRESULT AutoTypePicker::WndProc(UINT msg, WPARAM wparam, LPARAM lparam) {
+LRESULT AutoTypePicker::WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
   switch (msg) {
     case WM_COMMAND: {
       const int id = LOWORD(wparam);
@@ -389,10 +406,10 @@ LRESULT AutoTypePicker::WndProc(UINT msg, WPARAM wparam, LPARAM lparam) {
     case WM_CLOSE:
       // Hide instead of destroying inside the WndProc callback so the instance
       // stays owned by FlutterWindow and can be reused safely.
-      ShowWindow(hwnd_, SW_HIDE);
+      ShowWindow(hwnd, SW_HIDE);
       return 0;
   }
-  return DefWindowProcW(hwnd_, msg, wparam, lparam);
+  return DefWindowProcW(hwnd, msg, wparam, lparam);
 }
 
 LRESULT CALLBACK AutoTypePicker::EditSubclassProc(HWND hwnd, UINT msg,

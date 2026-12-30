@@ -1,6 +1,9 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <fstream>
+#include <cstdio>
+#include <mutex>
 
 #include <functional>
 #include <string>
@@ -28,6 +31,27 @@ using flutter::EncodableMap;
 using flutter::EncodableValue;
 
 namespace autotype = pinevault::autotype;
+namespace {
+std::mutex g_log_mutex;
+void WriteAutoTypeLog(const std::string& msg) {
+  char appdata[MAX_PATH] = {};
+  DWORD n = GetEnvironmentVariableA("APPDATA", appdata, MAX_PATH);
+  std::string dir = n > 0 ? std::string(appdata, n) : std::string("C:\\Temp");
+  std::string dir_pine = dir + "\\PineVault";
+  CreateDirectoryA(dir_pine.c_str(), nullptr);
+  std::string path = dir_pine + "\\autotype_debug.log";
+  std::lock_guard<std::mutex> lock(g_log_mutex);
+  std::ofstream f(path, std::ios::app | std::ios::binary);
+  if (f) {
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    char tbuf[32];
+    sprintf_s(tbuf, "[%02d:%02d:%02d.%03d] ", st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
+    f << tbuf << msg << "\n";
+    f.flush();
+  }
+}
+}
 constexpr UINT kMsgAutoTypeHotkey = WM_APP + 0x2B;
 constexpr UINT_PTR kFillTimerId = 0xB01;
 
@@ -139,6 +163,8 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
+  main_hwnd_ = GetHandle();
+  WriteAutoTypeLog("FlutterWindow OnCreate hwnd=" + std::to_string(reinterpret_cast<uintptr_t>(main_hwnd_)));
 
 #if defined(_WIN32)
   // Restore the DPAPI-protected device vault key into the in-memory cache.
@@ -256,12 +282,20 @@ bool FlutterWindow::OnCreate() {
             rules = matcher_rules_;
           }
 
+          WriteAutoTypeLog(std::string("registerHotkey is_totp=") + (is_totp ? "1" : "0") +
+                           " modifiers=" + std::to_string(config.modifiers) +
+                           " vk=" + std::to_string(config.virtual_key));
           controller->Stop();
           autotype::ControllerResult start_result = controller->Start(
               config, BuildMatcher(rules),
               [this, is_totp]() {
-                // Runs on the hotkey worker thread: marshal UI to main thread.
-                PostMessageW(GetHandle(), kMsgAutoTypeHotkey, is_totp ? 1 : 0, 0);
+                // Runs on the hotkey worker thread: marshal UI to main window.
+                const BOOL ok = PostMessageW(main_hwnd_, kMsgAutoTypeHotkey,
+                                             is_totp ? 1 : 0, 0);
+                WriteAutoTypeLog(std::string("WM_HOTKEY fired is_totp=") +
+                                 (is_totp ? "1" : "0") + " PostMessage ok=" +
+                                 std::to_string(ok ? 1 : 0) + " err=" +
+                                 std::to_string(GetLastError()));
               });
 
           EncodableMap response;
@@ -480,6 +514,7 @@ void FlutterWindow::OnPipeFrame(uint64_t conn_id,
 }
 
 void FlutterWindow::ShowAutoTypePicker(bool totp_only) {
+  WriteAutoTypeLog(std::string("ShowAutoTypePicker enter totp=") + (totp_only ? "1" : "0"));
   if (!bridge_channel_) return;
   const HWND target = GetForegroundWindow();
   if (!picker_) {
@@ -494,6 +529,7 @@ void FlutterWindow::ShowAutoTypePicker(bool totp_only) {
 
 void FlutterWindow::HandlePickerPick(const std::string& entry_id,
                                      HWND target_hwnd, bool totp_only) {
+  WriteAutoTypeLog("HandlePickerPick entryId=" + entry_id);
   if (!bridge_channel_ || !auto_type_) return;
   HWND target = target_hwnd;
   if (target == nullptr || target == GetHandle() || !IsWindow(target)) {
@@ -558,6 +594,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       flutter_controller_->engine()->ReloadSystemFonts();
       break;
     case kMsgAutoTypeHotkey:
+      WriteAutoTypeLog("MessageHandler got kMsgAutoTypeHotkey");
       ShowAutoTypePicker(wparam == 1);
       return 0;
     case WM_TIMER:
