@@ -119,7 +119,7 @@ bool PipeIpcServer::Impl::BuildSecurityDescriptor() {
   const std::wstring sddl =
       L"D:P(A;;GA;;;" + std::wstring(localSidString) + L")(A;;GA;;;SY)";
   if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
-          sddl.c_str(), FALSE, &localSecDesc)) {
+          sddl.c_str(), SDDL_REVISION_1, &localSecDesc, nullptr)) {
     LocalFree(localSidString);
     LocalFree(localSid);
     return false;
