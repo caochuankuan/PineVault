@@ -96,9 +96,11 @@ class BrowserExtensionInstaller {
     this.extensionSourceDirOverride,
   }) : appBundleResourcesDir = appBundleResourcesDir ?? _bundleResourcesDirOfExecutable(),
        _applicationSupportDir = applicationSupportDir ??
-            (homeDirectory != null && homeDirectory.isNotEmpty
-                ? '$homeDirectory/Library/Application Support'
-                : '${Platform.environment['HOME'] ?? ''}/Library/Application Support'),
+            (Platform.isWindows && homeDirectory == null
+                ? (Platform.environment['APPDATA'] ?? '')
+                : (homeDirectory != null && homeDirectory.isNotEmpty
+                    ? '$homeDirectory/Library/Application Support'
+                    : '${Platform.environment['HOME'] ?? ''}/Library/Application Support')),
        _processRunner = processRunner ?? _defaultProcessRunner;
 
   static const String nativeHostName = 'app.pinevault.bridge';
@@ -177,6 +179,10 @@ class BrowserExtensionInstaller {
 
   /// 未显式注入时，从 .app/Contents/MacOS/<可执行文件> 推导 Contents/Resources。
   static String? _bundleResourcesDirOfExecutable() {
+    if (Platform.isWindows) {
+      final dir = File(Platform.resolvedExecutable).parent.path;
+      return File('$dir/browser-extension/manifest.json').existsSync() ? dir : null;
+    }
     final resources = '${File(Platform.resolvedExecutable).parent.parent.path}/Resources';
     return File('$resources/browser-extension/manifest.json').existsSync() ? resources : null;
   }
@@ -196,7 +202,10 @@ class BrowserExtensionInstaller {
   String get extensionInstallDir => '$dataDir/browser-extension/chrome';
 
   /// 固定 ID 扩展的 Native Host wrapper 路径。
-  String get nativeHostWrapperPath => '$dataDir/bin/pinevault-native-host';
+  String get nativeHostWrapperPath =>
+      Platform.isWindows
+          ? '$dataDir/bin/pinevault-native-host.exe'
+          : '$dataDir/bin/pinevault-native-host';
 
   String get _nativeHostRealPath =>
       '$dataDir/bin/pinevault-native-host.real';
@@ -231,7 +240,60 @@ class BrowserExtensionInstaller {
   }
 
   /// 本机实际安装了的受支持浏览器（扫描 /Applications 与 ~/Applications）。
+  static const List<String> windowsBrowserKeys = [
+    'chrome',
+    'edge',
+    'brave',
+    'chromium',
+  ];
+
+  static const Map<String, String> _winNativeHostRegSubkeys = {
+    'chrome': r'HKCU\Software\Google\Chrome\NativeMessagingHosts\app.pinevault.bridge',
+    'edge': r'HKCU\Software\Microsoft\Edge\NativeMessagingHosts\app.pinevault.bridge',
+    'brave': r'HKCU\Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\app.pinevault.bridge',
+    'chromium': r'HKCU\Software\Chromium\NativeMessagingHosts\app.pinevault.bridge',
+  };
+
+  static String? _winBrowserExePath(String key) {
+    final pf = Platform.environment['ProgramFiles'] ?? r'C:\Program Files';
+    final pfx86 =
+        Platform.environment['ProgramFiles(x86)'] ?? r'C:\Program Files (x86)';
+    final local = Platform.environment['LOCALAPPDATA'] ?? '';
+    final candidates = switch (key) {
+      'chrome' => [
+          '$pf/Google/Chrome/Application/chrome.exe',
+          '$pfx86/Google/Chrome/Application/chrome.exe',
+          if (local.isNotEmpty) '$local/Google/Chrome/Application/chrome.exe',
+        ],
+      'edge' => [
+          '$pfx86/Microsoft/Edge/Application/msedge.exe',
+          '$pf/Microsoft/Edge/Application/msedge.exe',
+        ],
+      'brave' => [
+          '$pf/BraveSoftware/Brave-Browser/Application/brave.exe',
+          '$pfx86/BraveSoftware/Brave-Browser/Application/brave.exe',
+          if (local.isNotEmpty) '$local/BraveSoftware/Brave-Browser/Application/brave.exe',
+        ],
+      'chromium' => [
+          if (local.isNotEmpty) '$local/Chromium/Application/chrome.exe',
+          '$pf/Chromium/Application/chrome.exe',
+        ],
+      _ => const <String>[],
+    };
+    for (final path in candidates) {
+      if (File(path).existsSync()) return path;
+    }
+    return null;
+  }
+
   List<MacBrowserTarget> detectInstalledBrowsers() {
+    if (Platform.isWindows) {
+      return supportedBrowsers
+          .where((b) =>
+              windowsBrowserKeys.contains(b.key) &&
+              _winBrowserExePath(b.key) != null)
+          .toList(growable: false);
+    }
     final home = (Platform.environment['HOME'] ?? '').trim();
     return supportedBrowsers.where((b) {
       return File('/Applications/${b.appBundleName}').existsSync() ||
@@ -256,7 +318,9 @@ class BrowserExtensionInstaller {
   }
 
   String nativeHostManifestPathFor(MacBrowserTarget browser) =>
-      '$_applicationSupportDir/${browser.nativeMessagingSubdir}/$nativeHostName.json';
+      Platform.isWindows
+          ? '$dataDir/NativeMessagingHosts/$nativeHostName.json'
+          : '$_applicationSupportDir/${browser.nativeMessagingSubdir}/$nativeHostName.json';
 
   /// 从用户粘贴的「个人资料路径」规整出浏览器用户数据目录：
   /// 去掉首尾空白与末尾斜杠；末尾为 Default 或 Profile N 时去掉该子目录。
@@ -283,6 +347,7 @@ class BrowserExtensionInstaller {
   Future<List<BrowserExtensionTargetStatus>> inspect({
     List<String>? browserKeys,
   }) async {
+    if (Platform.isWindows) return _inspectWindows();
     final appDir = Directory(extensionInstallDir);
     final manifestFile = File('$extensionInstallDir/manifest.json');
     var extReady = false;
@@ -355,6 +420,12 @@ class BrowserExtensionInstaller {
     bool openBrowserPages = true,
     List<String> customProfilePaths = const [],
   }) async {
+    if (Platform.isWindows) {
+      return _installWindows(
+        browserKeys: browserKeys,
+        openBrowserPages: openBrowserPages,
+      );
+    }
     final customDirs = customProfilePaths
         .map((e) => e.trim())
         .where((e) => e.isNotEmpty)
@@ -485,6 +556,20 @@ class BrowserExtensionInstaller {
   Future<List<String>> uninstallNativeHost({
     List<String>? browserKeys,
   }) async {
+    if (Platform.isWindows) {
+      final removed = <String>[];
+      final keys = browserKeys ?? windowsBrowserKeys;
+      for (final k in keys) {
+        final regKey = _winNativeHostRegSubkeys[k];
+        if (regKey == null) continue;
+        final b = browserByKey(k);
+        final res = await _processRunner('reg', ['delete', regKey, '/f']);
+        if (res.exitCode == 0) {
+          removed.add(b?.displayName ?? k);
+        }
+      }
+      return removed;
+    }
     final removed = <String>[];
     final keys = browserKeys ?? supportedBrowsers.map((b) => b.key).toList();
     for (final k in keys) {
@@ -507,11 +592,25 @@ class BrowserExtensionInstaller {
 
   /// 仅打开浏览器扩展管理页。
   Future<void> openExtensionsPage(MacBrowserTarget browser) async {
+    if (Platform.isWindows) {
+      final exe = _winBrowserExePath(browser.key);
+      if (exe != null) {
+        await _processRunner(exe, [browser.extensionsUrl]);
+      } else {
+        await _processRunner('explorer.exe', [browser.extensionsUrl]);
+      }
+      return;
+    }
     await _processRunner('open', ['-a', browser.appName, browser.extensionsUrl]);
   }
 
   /// 在 Finder 中显示扩展安装目录。
   Future<void> revealExtensionFolder() async {
+    if (Platform.isWindows) {
+      await _processRunner(
+          'explorer.exe', [extensionInstallDir.replaceAll('/', '\\')]);
+      return;
+    }
     await _processRunner('open', ['-R', extensionInstallDir]);
   }
 
@@ -524,6 +623,140 @@ _REAL="\$_HERE/pinevault-native-host.real"
 _DATA="\$(cd "\$_HERE/.." && pwd)"
 exec "\$_REAL" --token-file="\$_DATA/bridge_token" "\$@"
 ''';
+  }
+
+  Future<List<BrowserExtensionTargetStatus>> _inspectWindows() async {
+    final manifestFile = File('$extensionInstallDir/manifest.json');
+    final extM = manifestFile.existsSync()
+        ? jsonDecode(manifestFile.readAsStringSync())
+        : null;
+    final keyStr = extM is Map ? extM['key']?.toString() ?? '' : '';
+    final expectedId = keyStr.isNotEmpty ? deriveExtensionId(keyStr) : '';
+    final expectedOrigin = 'chrome-extension://$expectedId/';
+    final hostMf = File(nativeHostManifestPathFor(supportedBrowsers.first));
+
+    final hostBinOk = File(nativeHostWrapperPath).existsSync();
+    var mfOk = false;
+    if (await hostMf.exists()) {
+      try {
+        final m = jsonDecode(await hostMf.readAsString());
+        final origins = (m['allowed_origins'] as List<Object?>? ?? const [])
+            .map((e) => e.toString())
+            .toList();
+        final p1 = m['path']?.toString().replaceAll('/', '\\') ?? '';
+        final p2 = nativeHostWrapperPath.replaceAll('/', '\\');
+        mfOk = m['name'] == nativeHostName &&
+            m['type'] == 'stdio' &&
+            p1.toLowerCase() == p2.toLowerCase() &&
+            origins.contains(expectedOrigin);
+      } catch (_) {
+        mfOk = false;
+      }
+    }
+
+    final extReady = extM is Map &&
+        extM['key'] != null &&
+        extM['manifest_version'] == 3;
+
+    final result = <BrowserExtensionTargetStatus>[];
+    for (final key in windowsBrowserKeys) {
+      final b = browserByKey(key)!;
+      final regKey = _winNativeHostRegSubkeys[key]!;
+      var regOk = false;
+      try {
+        final q = await _processRunner('reg', ['query', regKey, '/ve']);
+        if (q.exitCode == 0) {
+          final out = q.stdout.toString();
+          regOk = out.contains('$nativeHostName.json');
+        }
+      } catch (_) {
+        regOk = false;
+      }
+      result.add(BrowserExtensionTargetStatus(
+        browser: b,
+        isAppInstalled: _winBrowserExePath(key) != null,
+        extensionReady: extReady,
+        nativeHostReady: hostBinOk && mfOk && regOk,
+        nativeHostManifestPath: nativeHostManifestPathFor(b),
+      ));
+    }
+    return result;
+  }
+
+  Future<BrowserExtensionInstallResult> _installWindows({
+    required List<String> browserKeys,
+    required bool openBrowserPages,
+  }) async {
+    final extSource = await _locateExtensionSource();
+    final destDir = Directory(extensionInstallDir);
+    if (await destDir.exists()) await destDir.delete(recursive: true);
+    await destDir.create(recursive: true);
+    await _copyExtensionTree(extSource, destDir);
+
+    final m = jsonDecode(
+        await File('${destDir.path}/manifest.json').readAsString());
+    final extensionId = deriveExtensionId(m['key']?.toString() ?? '');
+
+    final hostSrc = await _locateNativeHostBinary(extSource.parent.path);
+    final hostDest = File(nativeHostWrapperPath);
+    await hostDest.parent.create(recursive: true);
+    if (await hostDest.exists()) await hostDest.delete();
+    await hostSrc.copy(hostDest.path);
+    await FileIpcTokenStore(File(_tokenPath)).readOrCreateToken();
+
+    final mf = File(nativeHostManifestPathFor(supportedBrowsers.first));
+    await mf.parent.create(recursive: true);
+    final exeWinPath = hostDest.absolute.path.replaceAll('/', '\\');
+    final mfWinPath = mf.absolute.path.replaceAll('/', '\\');
+    await mf.writeAsString(
+      '${const JsonEncoder.withIndent('  ').convert({
+            'name': nativeHostName,
+            'description': nativeHostDescription,
+            'type': 'stdio',
+            'path': exeWinPath,
+            'allowed_origins': ['chrome-extension://$extensionId/'],
+          })}\n',
+      encoding: utf8,
+      flush: true,
+    );
+
+    final configured = <String>[];
+    final messages = <String>[];
+    for (final key in browserKeys) {
+      final regKey = _winNativeHostRegSubkeys[key];
+      if (regKey == null) continue;
+      final b = browserByKey(key)!;
+      final r = await _processRunner(
+          'reg', ['add', regKey, '/ve', '/t', 'REG_SZ', '/d', mfWinPath, '/f']);
+      if (r.exitCode == 0) {
+        configured.add(b.displayName);
+      } else {
+        messages.add('${b.displayName} 写入注册表失败：${r.stderr}');
+      }
+      if (openBrowserPages) {
+        try {
+          await openExtensionsPage(b);
+        } catch (e) {
+          messages.add('打开 ${b.displayName} 扩展页失败：$e');
+        }
+      }
+    }
+    if (openBrowserPages) {
+      try {
+        await revealExtensionFolder();
+      } catch (e) {
+        messages.add('打开扩展文件夹失败：$e');
+      }
+    }
+    messages.add('浏览器插件已释放、Native Host 与通信白名单已配置完成');
+
+    return BrowserExtensionInstallResult(
+      extensionDir: extensionInstallDir,
+      extensionId: extensionId,
+      nativeHostWrapperPath: nativeHostWrapperPath,
+      configuredBrowsers: configured,
+      messages: messages,
+    );
   }
 
   Future<Directory> _locateExtensionSource() async {
@@ -548,7 +781,9 @@ exec "\$_REAL" --token-file="\$_DATA/bridge_token" "\$@"
   Future<File> _locateNativeHostBinary(String extSourceParent) async {
     final candidates = <String>[
       ?nativeHostBinaryOverride,
-      if (appBundleResourcesDir != null)
+      if (Platform.isWindows && appBundleResourcesDir != null)
+        '$appBundleResourcesDir/native-host/pinevault-native-host.exe',
+      if (!Platform.isWindows && appBundleResourcesDir != null)
         '$appBundleResourcesDir/native-host/pinevault-native-host',
       '$extSourceParent/native/browser_host/target/release/pinevault-native-host',
       ..._ancestorCandidates(

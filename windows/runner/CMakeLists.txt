@@ -46,6 +46,7 @@ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 target_sources(${BINARY_NAME} PRIVATE
   "auto_type/auto_type.cpp"
   "auto_type/auto_type_template.cpp"
+  "auto_type/auto_type_picker.cpp"
 )
 
 # --- PineVault local named-pipe IPC module (pipe_ipc/) ---------------------
@@ -64,7 +65,7 @@ target_include_directories(${BINARY_NAME} PRIVATE
 #   advapi32 token/SID/security-descriptor APIs (pipe_ipc_server ACL)
 #   crypt32  DPAPI CryptProtectData/CryptUnprotectData (device_key_store.h)
 #   shell32  SHGetFolderPathW app-data resolution (device_key_store.h)
-target_link_libraries(${BINARY_NAME} PRIVATE user32 advapi32 crypt32 shell32)
+target_link_libraries(${BINARY_NAME} PRIVATE user32 advapi32 crypt32 shell32 comctl32)
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)

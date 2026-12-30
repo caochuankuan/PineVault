@@ -1,9 +1,12 @@
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../data/services/browser_extension_installer.dart';
 import '../../../data/services/fallback_autofill_service.dart';
 import '../../../data/services/native_autofill_service.dart';
+import '../../../data/services/win_auto_type_hotkey_store.dart';
 import '../../core/app_feedback.dart';
 import '../autofill/fallback_autofill_sheet.dart';
 import 'browser_extension_install_card.dart';
@@ -245,6 +248,7 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
       setState(() => _autoTypeEnabled = value);
       return;
     }
+    final prev = _autoTypeEnabled;
     setState(() => _autoTypeBusy = true);
     try {
       await callback(value);
@@ -253,6 +257,7 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
     } catch (e) {
       debugPrint('AutoType toggle failed: $e');
       if (!mounted) return;
+      setState(() => _autoTypeEnabled = prev);
       showAppMessage(context, '热键开关切换失败：$e');
     } finally {
       if (mounted) setState(() => _autoTypeBusy = false);
@@ -444,23 +449,106 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
     );
   }
 
+  WinAutoTypeHotkeyStore get _winHotkeyStore =>
+      WinAutoTypeHotkeyStore.forTokenPath(_winTokenPath);
+
+  String get _winTokenPath {
+    final appData = Platform.environment['APPDATA'] ?? '';
+    return '$appData\\PineVault\\bridge_token';
+  }
+
   Future<void> _loadHotKeySettings() async {
-    final settings = await NativeAutofillBridge.getAutoTypeHotKeySettings();
-    if (!mounted) return;
-    setState(() {
-      _mainHotKeyDisplay = settings['mainDisplay']?.toString() ?? _mainHotKeyDisplay;
-      _totpHotKeyDisplay = settings['totpDisplay']?.toString() ?? _totpHotKeyDisplay;
-      _autoTypeEnabled = settings['mainEnabled'] == true;
-      _totpEnabled = settings['totpEnabled'] == true;
-    });
+    if (_kind == AutofillPlatformKind.windows) {
+      final s = WinAutoTypeHotkeyStore.forTokenPath(_winTokenPath).read();
+      if (!mounted) return;
+      setState(() {
+        _mainHotKeyDisplay = WinAutoTypeHotkeyStore.displayFor(
+          s.mainModifiers,
+          s.mainVirtualKey,
+        );
+        _totpHotKeyDisplay = WinAutoTypeHotkeyStore.displayFor(
+          s.totpModifiers,
+          s.totpVirtualKey,
+        );
+        _autoTypeEnabled = s.mainEnabled;
+        _totpEnabled = s.totpEnabled;
+      });
+      return;
+    }
+    if (_kind != AutofillPlatformKind.macOS) return;
+    try {
+      final settings = await NativeAutofillBridge.getAutoTypeHotKeySettings();
+      if (!mounted) return;
+      setState(() {
+        _mainHotKeyDisplay = settings['mainDisplay']?.toString() ?? _mainHotKeyDisplay;
+        _totpHotKeyDisplay = settings['totpDisplay']?.toString() ?? _totpHotKeyDisplay;
+        _autoTypeEnabled = settings['mainEnabled'] == true;
+        _totpEnabled = settings['totpEnabled'] == true;
+      });
+    } catch (_) {
+      // 非热键平台或原生未实现时保留默认值。
+    }
   }
 
   Future<void> _pickHotKey(String target) async {
-    final result = await NativeAutofillBridge.pickAutoTypeHotKey(target);
-    if (!mounted || result['ok'] != true) return;
-    final display = result['display']?.toString() ?? '';
+    if (_kind != AutofillPlatformKind.windows) {
+      final result = await NativeAutofillBridge.pickAutoTypeHotKey(target);
+      if (!mounted || result['ok'] != true) return;
+      final display = result['display']?.toString() ?? '';
+      setState(() {
+        if (target == 'totp') {
+          _totpHotKeyDisplay = display;
+        } else {
+          _mainHotKeyDisplay = display;
+        }
+      });
+      return;
+    }
+
+    final picked = await showDialog<Map<String, int>>(
+      context: context,
+      builder: (_) => const _WinHotKeyCaptureDialog(),
+    );
+    if (!mounted || picked == null) return;
+    final modifiers = picked['modifiers']!;
+    final virtualKey = picked['virtualKey']!;
+    final isTotp = target == 'totp';
+    final prev = _winHotkeyStore.read();
+    final next = isTotp
+        ? prev.copyWith(totpModifiers: modifiers, totpVirtualKey: virtualKey)
+        : prev.copyWith(mainModifiers: modifiers, mainVirtualKey: virtualKey);
+    await _winHotkeyStore.write(next);
+
+    final enabledNow = isTotp ? _totpEnabled : _autoTypeEnabled;
+    if (enabledNow) {
+      final r = await NativeAutofillBridge.registerWindowsHotkey(
+        modifiers: modifiers,
+        virtualKey: virtualKey,
+        totp: isTotp,
+      );
+      if (!mounted) return;
+      if (r['ok'] != true) {
+        // 新热键被占用：回滚文件并恢复原热键注册。
+        await _winHotkeyStore.write(prev);
+        final pm = isTotp ? prev.totpModifiers : prev.mainModifiers;
+        final pv = isTotp ? prev.totpVirtualKey : prev.mainVirtualKey;
+        await NativeAutofillBridge.registerWindowsHotkey(
+          modifiers: pm,
+          virtualKey: pv,
+          totp: isTotp,
+        );
+        if (!mounted) return;
+        showAppMessage(
+          context,
+          '快捷键设置失败：${r['message'] ?? '可能被其他软件占用（如 QQ/微信）'}',
+        );
+        return;
+      }
+    }
+    if (!mounted) return;
     setState(() {
-      if (target == 'totp') {
+      final display = WinAutoTypeHotkeyStore.displayFor(modifiers, virtualKey);
+      if (isTotp) {
         _totpHotKeyDisplay = display;
       } else {
         _mainHotKeyDisplay = display;
@@ -471,6 +559,29 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
   Future<void> _toggleTotp(bool value) async {
     setState(() => _totpBusy = true);
     try {
+      if (_kind == AutofillPlatformKind.windows) {
+        final store = _winHotkeyStore;
+        final settings = store.read();
+        final r = value
+            ? await NativeAutofillBridge.registerWindowsHotkey(
+                modifiers: settings.totpModifiers,
+                virtualKey: settings.totpVirtualKey,
+                totp: true,
+              )
+            : await NativeAutofillBridge.unregisterWindowsHotkey(totp: true);
+        if (!mounted) return;
+        if (r['ok'] == true) {
+          await store.write(settings.copyWith(totpEnabled: value));
+          if (!mounted) return;
+          setState(() => _totpEnabled = value);
+        } else {
+          showAppMessage(
+            context,
+            'TOTP 快捷键${value ? '开启' : '关闭'}失败：${r['message'] ?? '可能被其它软件占用'}',
+          );
+        }
+        return;
+      }
       final ok = await NativeAutofillBridge.setTotpHotkeyEnabled(value);
       if (!mounted) return;
       if (ok) {
@@ -550,24 +661,48 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _HotKeyRow(
-          hotKey: autoTypeHotKeyLabel(AutofillPlatformKind.windows),
+          hotKey: _mainHotKeyDisplay,
           template: autoTypeTemplate,
         ),
         const SizedBox(height: 8),
         Text(
-          '按进程名 / 窗口标题匹配目标窗口；以管理员身份运行的窗口受 UIPI 限制，'
-          '普通权限的 Auto-Type 无法向其发送按键。',
-          style: theme.textTheme.bodyMedium?.copyWith(
+          '按热键弹出候选选择列表：当前窗口匹配的条目自动置顶，手动选择后再填入，不会乱填。'
+          '以管理员身份运行的目标窗口受系统限制，普通权限的松匣无法向其发送按键。',
+          style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
-        const SizedBox(height: 8),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('启用 Auto-Type 热键'),
           subtitle: Text(autoTypeTemplate, style: theme.textTheme.bodySmall),
           value: _autoTypeEnabled,
           onChanged: _autoTypeBusy ? null : _toggleAutoType,
+        ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('自定义密码填充快捷键'),
+          subtitle: Text('当前：$_mainHotKeyDisplay', style: theme.textTheme.bodySmall),
+          trailing: OutlinedButton(
+            onPressed: () => _pickHotKey('main'),
+            child: const Text('点击修改'),
+          ),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('启用 TOTP 验证码热键'),
+          subtitle: Text('只填入所选条目的当前动态验证码（模板 {TOTP}）', style: theme.textTheme.bodySmall),
+          value: _totpEnabled,
+          onChanged: _totpBusy ? null : _toggleTotp,
+        ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('自定义 TOTP 快捷键'),
+          subtitle: Text('当前：$_totpHotKeyDisplay', style: theme.textTheme.bodySmall),
+          trailing: OutlinedButton(
+            onPressed: () => _pickHotKey('totp'),
+            child: const Text('点击修改'),
+          ),
         ),
       ],
     );
@@ -609,7 +744,8 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_kind == AutofillPlatformKind.macOS) ...[
+        if (_kind == AutofillPlatformKind.macOS ||
+            _kind == AutofillPlatformKind.windows) ...[
           BrowserExtensionInstallCard(
             installer: widget.browserExtensionInstaller,
             onGetLastBridgeActivity: widget.onGetLastBridgeActivity,
@@ -617,13 +753,15 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
           const SizedBox(height: 16),
         ],
         Text(
-          _kind == AutofillPlatformKind.macOS
-              ? '手动安装备用方式（一键安装不可用时）：运行 scripts/browser_host/install_macos.sh 安装 Native Host，'
-                  '在开发者模式加载 browser-extension/ 并将其 ID 加入 allowed_origins。'
-              : '1. 安装 Native Host：macOS 运行 scripts/browser_host/install_macos.sh，'
-                  'Windows 运行 scripts/browser_host/install_windows.ps1。\n'
-                  '2. 在浏览器开发者模式下加载 browser-extension/（或安装打包后的 zip）。\n'
-                  '3. 将扩展 ID 加入 Native Host 的 allowed_origins 白名单。',
+          switch (_kind) {
+            AutofillPlatformKind.macOS =>
+              '手动安装备用方式（一键安装不可用时）：运行 scripts/browser_host/install_macos.sh 安装 Native Host，'
+                  '在开发者模式加载 browser-extension/ 并将其 ID 加入 allowed_origins。',
+            AutofillPlatformKind.windows =>
+              '手动备用方式：浏览器扩展页开启「开发者模式」后，点「加载已解压的扩展程序」选择下方释放出的扩展文件夹。'
+                  'Chrome / Edge 首次加载需确认一次，之后固定扩展 ID 不变。',
+            _ => '',
+          },
         ),
         const SizedBox(height: 8),
         Text(
@@ -764,6 +902,116 @@ class _HotKeyRow extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ],
+    );
+  }
+}
+
+
+/// Windows 快捷键录入对话框：监听真实按键组合（Ctrl/Alt/Shift/Win + 非修饰键）。
+class _WinHotKeyCaptureDialog extends StatefulWidget {
+  const _WinHotKeyCaptureDialog();
+
+  @override
+  State<_WinHotKeyCaptureDialog> createState() =>
+      _WinHotKeyCaptureDialogState();
+}
+
+class _WinHotKeyCaptureDialogState extends State<_WinHotKeyCaptureDialog> {
+  String _preview = '请直接按下想要的快捷键组合…';
+  String? _hint;
+
+  bool get _isModifierOnly {
+    final hw = HardwareKeyboard.instance;
+    return hw.logicalKeysPressed.every((k) => _isModifierKey(k));
+  }
+
+  static bool _isModifierKey(LogicalKeyboardKey k) {
+    return k == LogicalKeyboardKey.controlLeft ||
+        k == LogicalKeyboardKey.controlRight ||
+        k == LogicalKeyboardKey.altLeft ||
+        k == LogicalKeyboardKey.altRight ||
+        k == LogicalKeyboardKey.shiftLeft ||
+        k == LogicalKeyboardKey.shiftRight ||
+        k == LogicalKeyboardKey.metaLeft ||
+        k == LogicalKeyboardKey.metaRight;
+  }
+
+  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.handled;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape && _isModifierOnly) {
+      Navigator.pop(context);
+      return KeyEventResult.handled;
+    }
+    if (_isModifierKey(key)) {
+      _updatePreviewOnlyModifiers();
+      return KeyEventResult.handled;
+    }
+    final hw = HardwareKeyboard.instance;
+    var modifiers = 0;
+    if (hw.isControlPressed) modifiers |= 0x0002;
+    if (hw.isAltPressed) modifiers |= 0x0001;
+    if (hw.isShiftPressed) modifiers |= 0x0004;
+    if (hw.isMetaPressed) modifiers |= 0x0008;
+
+    final vk = WinAutoTypeHotkeyStore.virtualKeyForLogical(key);
+    if (vk == null || modifiers == 0) {
+      setState(() {
+        _preview = WinAutoTypeHotkeyStore.keyLabel(vk ?? 0);
+        _hint = '请同时按住 Ctrl / Alt / Shift / Win 中至少一个修饰键';
+      });
+      return KeyEventResult.handled;
+    }
+    Navigator.pop(context, <String, int>{
+      'modifiers': modifiers,
+      'virtualKey': vk,
+    });
+    return KeyEventResult.handled;
+  }
+
+  void _updatePreviewOnlyModifiers() {
+    final hw = HardwareKeyboard.instance;
+    final parts = <String>[];
+    if (hw.isControlPressed) parts.add('Ctrl');
+    if (hw.isAltPressed) parts.add('Alt');
+    if (hw.isShiftPressed) parts.add('Shift');
+    if (hw.isMetaPressed) parts.add('Win');
+    setState(() {
+      _preview = parts.isEmpty ? '请直接按下想要的快捷键组合…' : '${parts.join(' + ')} + …';
+      _hint = null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('录入快捷键'),
+      content: Focus(
+        autofocus: true,
+        onKeyEvent: _onKeyEvent,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(_preview, style: Theme.of(context).textTheme.titleMedium),
+            if (_hint != null) ...[
+              const SizedBox(height: 8),
+              Text(_hint!, style: TextStyle(color: Colors.orange.shade800)),
+            ],
+            const SizedBox(height: 12),
+            Text(
+              '至少包含一个修饰键；按 Esc 取消。若与 QQ/微信等截图热键冲突会导致注册失败。',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('取消'),
         ),
       ],
     );

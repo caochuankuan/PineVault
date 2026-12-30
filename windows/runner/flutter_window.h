@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "win32_window.h"
+#include "auto_type/auto_type.h"
 
 namespace flutter {
 class EncodableValue;
@@ -23,6 +24,7 @@ class PipeIpcServer;
 
 namespace pinevault::autotype {
 class AutoTypeController;
+class AutoTypePicker;
 }  // namespace pinevault::autotype
 
 // Matcher rule supplied from Dart and cached in memory: a foreground window
@@ -62,17 +64,23 @@ class FlutterWindow : public Win32Window {
   // frames are forwarded verbatim to Dart via the bridge channel.
   std::unique_ptr<pinevault::PipeIpcServer> pipe_server_;
 
-  // Global hotkey + SendInput controller for Auto-Type.
+  // Global hotkey + SendInput controllers for Auto-Type (main + TOTP).
   std::unique_ptr<pinevault::autotype::AutoTypeController> auto_type_;
+  std::unique_ptr<pinevault::autotype::AutoTypeController> auto_type_totp_;
+
+  // Foreground candidate picker popup and deferred post-focus switch fill.
+  std::unique_ptr<pinevault::autotype::AutoTypePicker> picker_;
+  std::vector<pinevault::autotype::Action> pending_fill_actions_;
+
+  void ShowAutoTypePicker(bool totp_only);
+  void HandlePickerPick(const std::string& entry_id, HWND target_hwnd,
+                        bool totp_only);
+  void RunPendingFill();
 
   // Forwards a complete pipe frame from a client to Dart via the bridge
   // channel; the response frame is written back through the pipe server.
   void OnPipeFrame(uint64_t conn_id, const std::vector<uint8_t>& frame,
                    uint64_t request_tag);
-
-  // Invoked on the Auto-Type worker thread when the global hotkey fires;
-  // asks Dart for the entry to type, then runs against the foreground window.
-  void OnHotkeyTriggered();
 
   // Matcher rules cached from Dart; guarded because they are written on the
   // platform thread and read from the Auto-Type worker thread.

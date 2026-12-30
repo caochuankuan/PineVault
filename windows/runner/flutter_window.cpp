@@ -16,6 +16,7 @@
 
 #include "auto_type/auto_type.h"
 #include "auto_type/auto_type_template.h"
+#include "auto_type/auto_type_picker.h"
 #include "auto_type/autofill_bridge_parser.h"
 #include "device_key_store.h"
 #include "pipe_ipc/pipe_ipc_server.h"
@@ -27,6 +28,8 @@ using flutter::EncodableMap;
 using flutter::EncodableValue;
 
 namespace autotype = pinevault::autotype;
+constexpr UINT kMsgAutoTypeHotkey = WM_APP + 0x2B;
+constexpr UINT_PTR kFillTimerId = 0xB01;
 
 // Adapts a C++ lambda to flutter::MethodResult for MethodChannel::InvokeMethod replies.
 class ReplyCallbackResult : public flutter::MethodResult<EncodableValue> {
@@ -144,8 +147,9 @@ bool FlutterWindow::OnCreate() {
   device_protected_key_ = pinevault::device_key_store::Load();
 #endif
 
-  // --- Auto-Type controller (global hotkey + SendInput) --------------------
+  // --- Auto-Type controllers (global hotkey + SendInput) -------------------
   auto_type_ = std::make_unique<autotype::AutoTypeController>();
+  auto_type_totp_ = std::make_unique<autotype::AutoTypeController>();
 
   // --- Bridge MethodChannel: app.pinevault.client/autofill_bridge ----------
   bridge_channel_ = std::make_unique<flutter::MethodChannel<EncodableValue>>(
@@ -229,19 +233,22 @@ bool FlutterWindow::OnCreate() {
 
         // ---- Auto-Type extension methods (Windows runner surface) ----------
 
-        if (method == "registerHotkey") {
+        if (method == "registerHotkey" || method == "registerTotpHotkey") {
+          const bool is_totp = (method == "registerTotpHotkey");
+          auto& controller = is_totp ? auto_type_totp_ : auto_type_;
+          if (!controller) {
+            controller = std::make_unique<autotype::AutoTypeController>();
+          }
           autotype::HotKeyConfig config;
+          if (is_totp) config.virtual_key = 0x54;  // 'T' for TOTP fallback
           if (args != nullptr) {
-            const int64_t modifiers =
-                bp::GetInt64(*args, "modifiers", config.modifiers);
+            const int64_t modifiers = bp::GetInt64(*args, "modifiers", config.modifiers);
             const int64_t vkey =
                 bp::GetInt64(*args, "virtualKey", config.virtual_key);
-            const int64_t hotkey_id =
-                bp::GetInt64(*args, "hotkeyId", config.hotkey_id);
             config.modifiers = static_cast<int>(modifiers);
             config.virtual_key = static_cast<int>(vkey);
-            config.hotkey_id = static_cast<int>(hotkey_id);
           }
+          config.hotkey_id = is_totp ? 2 : 1;
 
           std::vector<AutoTypeMatcherRule> rules;
           {
@@ -249,9 +256,13 @@ bool FlutterWindow::OnCreate() {
             rules = matcher_rules_;
           }
 
-          autotype::ControllerResult start_result = auto_type_->Start(
+          controller->Stop();
+          autotype::ControllerResult start_result = controller->Start(
               config, BuildMatcher(rules),
-              [this]() { OnHotkeyTriggered(); });
+              [this, is_totp]() {
+                // Runs on the hotkey worker thread: marshal UI to main thread.
+                PostMessageW(GetHandle(), kMsgAutoTypeHotkey, is_totp ? 1 : 0, 0);
+              });
 
           EncodableMap response;
           response[EncodableValue("ok")] =
@@ -265,9 +276,14 @@ bool FlutterWindow::OnCreate() {
           return;
         }
 
-        if (method == "unregisterHotkey") {
-          auto_type_->Stop();
-          result->Success(EncodableValue());
+        if (method == "unregisterHotkey" || method == "unregisterTotpHotkey") {
+          auto& controller = (method == "unregisterTotpHotkey")
+                                 ? auto_type_totp_
+                                 : auto_type_;
+          if (controller) controller->Stop();
+          result->Success(EncodableValue(EncodableMap{
+              {EncodableValue("ok"), EncodableValue(true)},
+          }));
           return;
         }
 
@@ -417,6 +433,11 @@ void FlutterWindow::OnDestroy() {
     auto_type_->Stop();
     auto_type_.reset();
   }
+  if (auto_type_totp_) {
+    auto_type_totp_->Stop();
+    auto_type_totp_.reset();
+  }
+  picker_.reset();
   bridge_channel_.reset();
 
   if (flutter_controller_) {
@@ -458,43 +479,64 @@ void FlutterWindow::OnPipeFrame(uint64_t conn_id,
         }));
 }
 
-void FlutterWindow::OnHotkeyTriggered() {
+void FlutterWindow::ShowAutoTypePicker(bool totp_only) {
   if (!bridge_channel_) return;
+  const HWND target = GetForegroundWindow();
+  if (!picker_) {
+    picker_ = std::make_unique<autotype::AutoTypePicker>(
+        bridge_channel_.get(),
+        [this](const std::string& entry_id, HWND target_hwnd, bool is_totp) {
+          HandlePickerPick(entry_id, target_hwnd, is_totp);
+        });
+  }
+  picker_->Show(totp_only, target, GetHandle());
+}
 
-  // Ask Dart to resolve the active entry against the foreground target. Dart
-  // replies with a run spec map (see integration contract below) or null to
-  // abort. The reply callback runs on the platform thread.
+void FlutterWindow::HandlePickerPick(const std::string& entry_id,
+                                     HWND target_hwnd, bool totp_only) {
+  if (!bridge_channel_ || !auto_type_) return;
+  HWND target = target_hwnd;
+  if (target == nullptr || target == GetHandle() || !IsWindow(target)) {
+    target = nullptr;
+  }
+
+  EncodableMap args;
+  args[EncodableValue("entryId")] = EncodableValue(entry_id);
   bridge_channel_->InvokeMethod(
-      "onHotkeyTriggered", std::make_unique<EncodableValue>(EncodableMap()),
+      "requestAutoTypeCredentials",
+      std::make_unique<EncodableValue>(std::move(args)),
       std::make_unique<ReplyCallbackResult>(
-          [this](const EncodableValue* reply) {
-        if (!auto_type_) return;
-        const EncodableMap* spec =
-            reply != nullptr ? std::get_if<EncodableMap>(reply) : nullptr;
-        if (spec == nullptr) return;  // null / abort reply.
+          [this, target, totp_only](const EncodableValue* reply) {
+            if (!auto_type_) return;
+            const EncodableMap* spec =
+                reply != nullptr ? std::get_if<EncodableMap>(reply) : nullptr;
+            if (spec == nullptr) return;
 
-        const bp::TemplateFields fields = bp::ExtractTemplateFields(*spec);
-        if (fields.tpl.empty()) return;
+            bp::TemplateFields fields = bp::ExtractTemplateFields(*spec);
+            if (totp_only) {
+              fields.tpl = "{TOTP}";
+            }
+            if (fields.tpl.empty()) return;
 
-        autotype::ParseResult parsed = autotype::ParseAutoTypeSequence(
-            fields.tpl, fields.username, fields.password, fields.totp);
-        if (!parsed.ok) return;
+            autotype::ParseResult parsed = autotype::ParseAutoTypeSequence(
+                fields.tpl, fields.username, fields.password, fields.totp);
+            if (!parsed.ok || parsed.actions.empty()) return;
+            pending_fill_actions_ = std::move(parsed.actions);
 
-        std::vector<AutoTypeMatcherRule> rules;
-        {
-          std::lock_guard<std::mutex> lock(state_mutex_);
-          rules = matcher_rules_;
-        }
-        // Per-spec matcher override, if supplied.
-        const std::string title_pattern =
-            bp::GetString(*spec, "titlePattern");
-        const std::string process_name = bp::GetString(*spec, "processName");
-        if (!title_pattern.empty() || !process_name.empty()) {
-          rules = {AutoTypeMatcherRule{title_pattern, process_name}};
-        }
+            // Return focus to the target app, then type on a short non-blocking
+            // timer once the foreground switch has settled.
+            if (target != nullptr) {
+              SetForegroundWindow(target);
+            }
+            SetTimer(GetHandle(), kFillTimerId, 250, nullptr);
+          }));
+}
 
-        auto_type_->RunAgainstForeground(parsed.actions, BuildMatcher(rules));
-      }));
+void FlutterWindow::RunPendingFill() {
+  if (!auto_type_ || pending_fill_actions_.empty()) return;
+  auto_type_->RunAgainstForeground(
+      pending_fill_actions_, autotype::TargetMatcher());
+  pending_fill_actions_.clear();
 }
 
 LRESULT
@@ -514,6 +556,16 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   switch (message) {
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
+      break;
+    case kMsgAutoTypeHotkey:
+      ShowAutoTypePicker(wparam == 1);
+      return 0;
+    case WM_TIMER:
+      if (wparam == kFillTimerId) {
+        KillTimer(hwnd, kFillTimerId);
+        RunPendingFill();
+        return 0;
+      }
       break;
   }
 

@@ -285,6 +285,34 @@ class NativeAutofillBridge {
     return result == null ? <String, dynamic>{'ok': false} : Map<String, dynamic>.from(result);
   }
 
+  /// Windows 注册自定义参数的全局热键（主热键 totp=false / TOTP 热键 totp=true）。
+  static Future<Map<String, dynamic>> registerWindowsHotkey({
+    required int modifiers,
+    required int virtualKey,
+    bool totp = false,
+  }) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      totp ? 'registerTotpHotkey' : 'registerHotkey',
+      {
+        'modifiers': modifiers,
+        'virtualKey': virtualKey,
+        'hotkeyId': totp ? 2 : 1,
+      },
+    );
+    return result ?? <String, dynamic>{'ok': false};
+  }
+
+  /// Windows 注销全局热键。
+  static Future<Map<String, dynamic>> unregisterWindowsHotkey({
+    bool totp = false,
+  }) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      totp ? 'unregisterTotpHotkey' : 'unregisterHotkey',
+      {'hotkeyId': totp ? 2 : 1},
+    );
+    return result ?? <String, dynamic>{'ok': true};
+  }
+
   /// 开关 macOS TOTP 验证码快捷键并持久化。
   static Future<bool> setTotpHotkeyEnabled(bool enabled) async {
     final result = await _channel.invokeMethod<Map<Object?, Object?>>(

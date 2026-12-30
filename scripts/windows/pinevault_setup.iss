@@ -3,6 +3,8 @@
 #define MsixDir GetEnv("PV_MSIX_DIR")
 #define OutDir GetEnv("PV_OUT_DIR")
 #define IconFile GetEnv("PV_ICON_FILE")
+#define ExtSourceDir GetEnv("PV_EXT_SOURCE_DIR")
+#define NativeHostDir GetEnv("PV_NATIVE_HOST_DIR")
 
 [Setup]
 AppId=3D3E5C36-B965-4FBE-8712-8A7ADFCE25A8
@@ -33,6 +35,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#PluginServerDir}\pinevault_webauthn_server.exe"; DestDir: "{app}\webauthn"; Flags: ignoreversion
+Source: "{#ExtSourceDir}\*"; DestDir: "{app}\browser-extension"; Excludes: "tests\*,node_modules\*,.git*"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#NativeHostDir}\pinevault-native-host.exe"; DestDir: "{app}\native-host"; Flags: ignoreversion
 Source: "{#MsixDir}\PineVault.WebAuthnPlugin_1.0.9.0_x64.msix"; DestDir: "{tmp}"; Flags: deleteafterinstall
 Source: "{#MsixDir}\PineVaultDev.cer"; DestDir: "{tmp}"; Flags: deleteafterinstall
 

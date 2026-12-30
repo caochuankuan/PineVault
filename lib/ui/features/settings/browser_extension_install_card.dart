@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -49,9 +50,18 @@ class _BrowserExtensionInstallCardState
   @override
   void initState() {
     super.initState();
-    _availableBrowsers = _installer.detectInstalledBrowsers();
+    final supportedPool = Platform.isWindows
+        ? BrowserExtensionInstaller.supportedBrowsers
+            .where((b) =>
+                BrowserExtensionInstaller.windowsBrowserKeys.contains(b.key))
+            .toList(growable: false)
+        : BrowserExtensionInstaller.supportedBrowsers;
+    _availableBrowsers = _installer
+        .detectInstalledBrowsers()
+        .where((b) => supportedPool.any((x) => x.key == b.key))
+        .toList();
     if (_availableBrowsers.isEmpty) {
-      _availableBrowsers = BrowserExtensionInstaller.supportedBrowsers;
+      _availableBrowsers = supportedPool;
     }
     // 默认勾选本机已检测到的浏览器；若全未检测到则默认选第一个。
     _selectedKeys.addAll(_availableBrowsers.map((b) => b.key));
@@ -286,6 +296,7 @@ class _BrowserExtensionInstallCardState
                   : const Icon(Icons.download_outlined),
               label: Text(_busy ? '正在配置…' : '一键安装并配置浏览器插件'),
             ),
+            if (!Platform.isWindows)
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
               title: Text(
@@ -347,7 +358,9 @@ class _BrowserExtensionInstallCardState
               ),
               const SizedBox(height: 4),
               Text(
-                '2. 在弹出的 Finder 窗口中，把已选中的 chrome 文件夹直接拖进扩展页面即可（或点「加载已解压的扩展程序」粘贴下方路径）。',
+                Platform.isWindows
+                    ? '2. 在已打开的扩展页面点「加载已解压的扩展程序」，粘贴或选择下方文件夹路径。'
+                    : '2. 在弹出的 Finder 窗口中，把已选中的 chrome 文件夹直接拖进扩展页面即可（或点「加载已解压的扩展程序」粘贴下方路径）。',
               ),
               const SizedBox(height: 8),
               SelectableText(
@@ -384,7 +397,7 @@ class _BrowserExtensionInstallCardState
                   OutlinedButton.icon(
                     onPressed: () => _installer.revealExtensionFolder(),
                     icon: const Icon(Icons.folder_open_outlined, size: 16),
-                    label: const Text('在 Finder 显示'),
+                    label: Text(Platform.isWindows ? '打开扩展文件夹' : '在 Finder 显示'),
                   ),
                   TextButton(
                     onPressed: _uninstallHost,

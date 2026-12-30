@@ -110,6 +110,14 @@ jobs:
             throw "Plugin MSIX not generated"
           }
 
+      - name: Build Native Messaging host (Rust)
+        shell: pwsh
+        run: |
+          rustc --version
+          cargo build --release --manifest-path native/browser_host/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw "cargo build native host failed" }
+          if (-not (Test-Path "native\browser_host\target\release\pinevault-native-host.exe")) { throw "pinevault-native-host.exe not produced" }
+
       - name: Build single Inno Setup exe installer (app + embedded plugin)
         shell: pwsh
         run: |
@@ -124,6 +132,8 @@ jobs:
           $env:PV_SOURCE_DIR = "$PWD\build\windows\x64\runner\Release"
           $env:PV_PLUGIN_SERVER_DIR = "$PWD\build\webauthn-cmake\Release"
           $env:PV_MSIX_DIR = "$PWD\build\installer-assets"
+          $env:PV_EXT_SOURCE_DIR = "$PWD\browser-extension"
+          $env:PV_NATIVE_HOST_DIR = "$PWD\native\browser_host\target\release"
           $env:PV_OUT_DIR = "$PWD\build\installer-output"
           $env:PV_ICON_FILE = "$PWD\windows\runner\resources\app_icon.ico"
 

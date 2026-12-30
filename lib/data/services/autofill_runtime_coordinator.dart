@@ -10,6 +10,7 @@ import 'fallback_autofill_service.dart';
 import 'local_ipc_service.dart';
 import 'native_autofill_service.dart';
 import 'totp_service.dart';
+import 'win_auto_type_hotkey_store.dart';
 
 /// Auto-Type 默认输入模板：账号 → Tab → 密码 → 回车。
 ///
@@ -350,6 +351,36 @@ class AutofillRuntimeCoordinator {
     if (_shouldBindUds) {
       unawaited(_bindUds());
     }
+    if (platform == TargetPlatform.windows) {
+      unawaited(restoreWindowsHotkeys());
+    }
+  }
+
+  /// 应用启动时恢复用户已开启并持久化的 Windows 全局热键。
+  Future<void> restoreWindowsHotkeys() async {
+    if (platform != TargetPlatform.windows || _disposed) return;
+    final settings = WinAutoTypeHotkeyStore.forTokenPath(
+      resolvedPaths.tokenPath,
+    ).read();
+    try {
+      if (settings.mainEnabled) {
+        final r = await _invokeMap('registerHotkey', {
+          'modifiers': settings.mainModifiers,
+          'virtualKey': settings.mainVirtualKey,
+          'hotkeyId': 1,
+        });
+        _autoTypeEnabled = r?['ok'] == true;
+      }
+      if (settings.totpEnabled) {
+        await _invokeMap('registerTotpHotkey', {
+          'modifiers': settings.totpModifiers,
+          'virtualKey': settings.totpVirtualKey,
+          'hotkeyId': 2,
+        });
+      }
+    } on PlatformException {
+      bridgeUnavailable = true;
+    }
   }
 
   IpcTokenStore _defaultTokenStore() {
@@ -462,26 +493,46 @@ class AutofillRuntimeCoordinator {
 
   /// 切换桌面 Auto-Type 全局热键；返回是否成功。
   Future<bool> toggleAutoType(bool enabled) async {
+    final isWin = platform == TargetPlatform.windows;
+    final store = isWin
+        ? WinAutoTypeHotkeyStore.forTokenPath(resolvedPaths.tokenPath)
+        : null;
+    final settings = store?.read();
+    final prev = _autoTypeEnabled;
     _autoTypeEnabled = enabled;
     if (enabled) {
-      // 热键具体 modifiers / virtualKey / hotkeyId 由原生默认映射；
-      // 预留参数位，后续可按平台从设置持久化读取。
+      // Windows 原生会按传入值直接调 RegisterHotKey，必须传真实键值（不能传 0）；
+      // macOS 原生忽略参数沿用本地已保存热键配置。
       final result = await _invokeMap('registerHotkey', {
-        'modifiers': 0,
-        'virtualKey': 0,
+        'modifiers': isWin ? (settings?.mainModifiers ?? 0x0003) : 0,
+        'virtualKey': isWin ? (settings?.mainVirtualKey ?? 0x41) : 0,
         'hotkeyId': 1,
       });
       if (result?['ok'] != true) {
-        _autoTypeEnabled = false;
-        throw StateError('registerHotkey failed');
+        _autoTypeEnabled = prev;
+        if (store != null && settings != null) {
+          await store.write(settings.copyWith(mainEnabled: false));
+        }
+        final msg = result?['message']?.toString() ?? '';
+        throw StateError(
+          msg.isEmpty ? 'registerHotkey failed' : 'registerHotkey failed: $msg',
+        );
+      }
+      if (store != null && settings != null) {
+        await store.write(settings.copyWith(mainEnabled: true));
       }
       return true;
     }
     final result = await _invokeMap('unregisterHotkey', {'hotkeyId': 1});
     if (result?['ok'] != true) {
+      _autoTypeEnabled = prev;
       throw StateError('unregisterHotkey failed');
     }
-    return true;
+    if (store != null && settings != null) {
+      await store.write(settings.copyWith(mainEnabled: false));
+    }
+    _autoTypeEnabled = false;
+    return false;
   }
 
   /// 注入窗口匹配规则（标题模式 / 进程名）。
