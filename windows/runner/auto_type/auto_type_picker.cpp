@@ -56,6 +56,17 @@ std::wstring ToLower(std::wstring s) {
   return s;
 }
 
+std::string ToUtf8(const std::wstring& w) {
+  if (w.empty()) return "";
+  int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()),
+                              nullptr, 0, nullptr, nullptr);
+  if (n <= 0) return "";
+  std::string s(static_cast<size_t>(n), '\0');
+  WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()),
+                      s.data(), n, nullptr, nullptr);
+  return s;
+}
+
 std::wstring Trim(const std::wstring& s) {
   size_t start = 0;
   while (start < s.size() && iswspace(s[start])) ++start;
@@ -456,7 +467,7 @@ void AutoTypePicker::LoadEntries() {
             PickerLog(std::string("listAutoTypeEntries unlocked=") +
                       (is_unlocked ? "1" : "0") + " count=" +
                       std::to_string(all_items_.size()) + " front_host=" +
-                      std::string(front_url_host_.begin(), front_url_host_.end()));
+                      ToUtf8(front_url_host_));
             ApplyFilter();
           }));
 }
