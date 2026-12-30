@@ -36,6 +36,11 @@ windows-sys = { version = "0.59", features = [
     # 但由 Win32_System_IO 特性门控，缺它会报 unresolved import。
     "Win32_System_IO",
 ] }
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Foundation",
+    "Security_Credentials_UI",
+] }
 
 [profile.release]
 opt-level = 3

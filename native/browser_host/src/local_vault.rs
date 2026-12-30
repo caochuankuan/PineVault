@@ -128,6 +128,12 @@ impl LocalVault {
 
     #[cfg(windows)]
     fn unlock(&mut self) -> Result<(), String> {
+        self.expire_if_idle();
+        if self.vault.is_some() {
+            self.last_active = Instant::now();
+            return Ok(());
+        }
+        verify_windows_hello()?;
         let key_b64 = read_windows_dpapi_key()?;
         let bytes = std::fs::read(&self.vault_path)
             .map_err(|e| format!("读取密码库文件失败：{e}"))?;
@@ -374,6 +380,43 @@ fn read_windows_dpapi_key() -> Result<String, String> {
         String::from_utf8(raw)
             .map(|s| s.trim().to_string())
             .map_err(|e| format!("解锁密钥编码无效：{e}"))
+    }
+}
+
+#[cfg(windows)]
+fn verify_windows_hello() -> Result<(), String> {
+    use windows::core::HSTRING;
+    use windows::Security::Credentials::UI::{
+        UserConsentVerificationResult, UserConsentVerifier,
+    };
+
+    let result = UserConsentVerifier::RequestVerificationAsync(&HSTRING::from(
+        "解锁松匣密码库以读取并填充密码",
+    ))
+    .map_err(|e| format!("无法启动 Windows 身份验证：{}", e.message()))?
+    .get()
+    .map_err(|e| format!("Windows 身份验证异常：{}", e.message()))?;
+
+    match result {
+        UserConsentVerificationResult::Verified => Ok(()),
+        UserConsentVerificationResult::Canceled => Err("已取消身份验证".to_string()),
+        UserConsentVerificationResult::NotConfiguredForUser => Err(
+            "本机尚未配置 PIN/Windows Hello，请先在 Windows 设置的「登录选项」中设置 PIN 后重试"
+                .to_string(),
+        ),
+        UserConsentVerificationResult::DeviceNotPresent => {
+            Err("未检测到可用的 Windows Hello 设备，请确认本机支持指纹/人脸或已在登录选项中开启 PIN".to_string())
+        }
+        UserConsentVerificationResult::DisabledByPolicy => {
+            Err("Windows Hello 已被系统策略禁用，请在组策略/账户设置中允许后重试".to_string())
+        }
+        UserConsentVerificationResult::DeviceBusy => {
+            Err("验证设备正忙，请稍后重试".to_string())
+        }
+        UserConsentVerificationResult::RetriesExhausted => {
+            Err("验证重试次数已达上限，请稍后再试".to_string())
+        }
+        other => Err(format!("Windows 身份验证未通过（代码 {}）", other.0)),
     }
 }
 
