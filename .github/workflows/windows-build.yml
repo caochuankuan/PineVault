@@ -36,6 +36,21 @@ jobs:
         shell: pwsh
         run: |
           flutter pub get
+          $pkgConfig = Get-Content ".dart_tool\package_config.json" -Raw | ConvertFrom-Json
+          $sodiumUri = ($pkgConfig.packages | Where-Object { $_.name -eq "sodium_libs" }).rootUri
+          $sodiumWinDir = Join-Path ([System.Uri]::new($sodiumUri).LocalPath) "windows"
+          $url = (Get-Content (Join-Path $sodiumWinDir "libsodium\libsodium-1.0.20-windows.zip.url")).Trim()
+          $zipPath = Join-Path $sodiumWinDir "libsodium\libsodium-1.0.20-windows.zip"
+          curl.exe -sSL --retry 3 $url -o $zipPath
+          if ($LASTEXITCODE -ne 0) { throw "Failed to download libsodium zip" }
+          $libDir = Join-Path $sodiumWinDir "lib"
+          New-Item -ItemType Directory -Force -Path $libDir | Out-Null
+          tar -xf $zipPath -C $libDir
+          foreach ($cfg in @("Release", "Debug")) {
+            if (Test-Path "$libDir\$cfg\v143") {
+              Copy-Item "$libDir\$cfg\v143" "$libDir\$cfg\v145" -Recurse -Force
+            }
+          }
           flutter build windows --release
           if ($LASTEXITCODE -ne 0) {
             Write-Host "=== Re-running raw CMake INSTALL target to expose underlying error ==="
