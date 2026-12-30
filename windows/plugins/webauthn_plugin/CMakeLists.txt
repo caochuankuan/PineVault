@@ -72,8 +72,8 @@ if(WIN32)
     # 官方头文件（Learn 索引页）：webauthn.h、webauthnplugin.h、pluginauthenticator.h。
     # 老版本 SDK 可能没有 webauthnplugin.h；探测结果通过编译宏暴露给源码，
     # 源码据此选择系统头或内嵌/本地头。
-    include(CheckIncludeFile)
-    check_include_file("webauthnplugin.h" PV_HAS_SYSTEM_WEBAUTHNPLUGIN_H)
+    include(CheckIncludeFileCXX)
+    check_include_file_cxx("webauthnplugin.h" PV_HAS_SYSTEM_WEBAUTHNPLUGIN_H)
 
     # ---- DLL 目标 ------------------------------------------------------------
     add_library(pinevault_webauthn_plugin SHARED ${PV_PLUGIN_SOURCES})
