@@ -5,6 +5,7 @@
 //! - 其他平台：读取共享 token 与主 App 完成 `hello` 握手，stdio ↔ socket 转发。
 //! - 诊断 / 日志只写 stderr，stdout 绝不输出非帧文本。
 
+#[cfg(target_os = "macos")]
 mod local_vault;
 mod origin_check;
 mod protocol;
@@ -55,14 +56,14 @@ fn main() -> io::Result<()> {
         );
     }
 
-    let origin_arg = match cli.origin_arg {
+    let origin_arg = match cli.origin_arg.as_deref() {
         Some(arg) => arg,
         None => {
             log_diag("missing caller origin argument");
             std::process::exit(2);
         }
     };
-    let origin = match parse_origin(&origin_arg) {
+    let origin = match parse_origin(origin_arg) {
         Ok(origin) => origin,
         Err(e) => {
             log_diag(&format!("origin rejected: {e}"));
@@ -84,7 +85,7 @@ fn main() -> io::Result<()> {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn run_app_bridge(cli: origin_check::Cli, verified_origin: String) -> io::Result<()> {
+fn run_app_bridge(cli: origin_check::CliConfig, verified_origin: String) -> io::Result<()> {
     let endpoint = cli.endpoint.clone().unwrap_or_else(default_endpoint);
     let token_file = resolve_token_path(cli.token_file.as_ref(), env_var("PINEVAULT_BRIDGE_TOKEN_FILE").as_deref());
 
