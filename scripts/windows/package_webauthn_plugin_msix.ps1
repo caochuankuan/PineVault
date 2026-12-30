@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     将 PineVault（松匣）WebAuthn EXE server 打包为 MSIX（官方 MSIX COM EXE server 路径）。
 

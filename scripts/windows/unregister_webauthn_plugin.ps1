@@ -1,4 +1,4 @@
-#Requires -RunAsAdministrator
+﻿#Requires -RunAsAdministrator
 <#
 .SYNOPSIS
     从本机移除 PineVault WebAuthn 插件 COM 类的注册表注册。

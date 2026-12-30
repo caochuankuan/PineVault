@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     开发机安装 PineVault WebAuthn EXE server 的 MSIX 包并核验安装状态。
 

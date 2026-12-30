@@ -1,4 +1,4 @@
-#Requires -RunAsAdministrator
+﻿#Requires -RunAsAdministrator
 <#
 .SYNOPSIS
     将 PineVault WebAuthn 第三方 Authenticator 插件（COM InProc DLL）注册到本机。
