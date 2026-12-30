@@ -172,25 +172,31 @@ jobs:
           flutter-version: '3.41.9'
           cache: true
 
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Install packaging tools
+      - name: Install dependencies and build macOS release
         run: |
-          dart pub global activate fastforge 0.6.12
-          npm install --global appdmg@0.6.6
+          flutter pub get
+          flutter build macos --release
 
-      - name: Build macOS DMG
-        run: dart pub global run fastforge:main package --platform macos --targets dmg
-
-      - name: Rename macOS DMG
+      - name: Self-sign and bundle browser extension, Native Host and AutoType helper
         run: |
-          dmg_file=$(find dist -type f -name '*.dmg' -print -quit)
-          test -n "$dmg_file"
-          mv "$dmg_file" "Songxia-macOS.dmg"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          APP="build/macos/Build/Products/Release/松匣.app"
+          test -d "$APP"
+          bash scripts/signing/macos_self_sign.sh --app "$APP" --sandbox false
+          test -f "$APP/Contents/Resources/browser-extension/manifest.json"
+          test -x "$APP/Contents/Resources/native-host/pinevault-native-host"
+          test -x "$APP/Contents/Helpers/PineVaultAutoTypeHelper"
+          codesign --verify "$APP"
 
-      - name: Package macOS app
-        run: ditto -c -k --sequesterRsrc --keepParent build/macos/Build/Products/Release/松匣.app Songxia-macOS.zip
+      - name: Package macOS DMG and ZIP from self-signed app
+        run: |
+          APP="build/macos/Build/Products/Release/松匣.app"
+          rm -rf dmg-stage
+          mkdir -p dmg-stage
+          ditto "$APP" "dmg-stage/松匣.app"
+          ln -s /Applications dmg-stage/Applications
+          hdiutil create -volname "松匣" -srcfolder dmg-stage -ov -format UDZO "Songxia-macOS.dmg"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "Songxia-macOS.zip"
 
       - name: Upload macOS artifact
         uses: actions/upload-artifact@v4
