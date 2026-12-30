@@ -583,7 +583,7 @@ void AutoTypePicker::PaintChrome(HDC hdc, HWND hwnd) {
 void AutoTypePicker::DrawButton(DRAWITEMSTRUCT* dis, HWND hwnd) {
   if (dis == nullptr || dis->hDC == nullptr) return;
   HDC hdc = dis->hDC;
-  const RECT& rc = dis->rcItem;
+  RECT rc = dis->rcItem;
 
   // Paint button region with surrounding background color first.
   HBRUSH bg = CreateSolidBrush(kBgColor);
