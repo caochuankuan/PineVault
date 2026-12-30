@@ -39,10 +39,11 @@ Source: "{#ExtSourceDir}\*"; DestDir: "{app}\browser-extension"; Excludes: "test
 Source: "{#NativeHostDir}\pinevault-native-host.exe"; DestDir: "{app}\native-host"; Flags: ignoreversion
 Source: "{#MsixDir}\PineVault.WebAuthnPlugin_1.0.9.0_x64.msix"; DestDir: "{tmp}"; Flags: deleteafterinstall
 Source: "{#MsixDir}\PineVaultDev.cer"; DestDir: "{tmp}"; Flags: deleteafterinstall
+Source: "{#IconFile}"; DestDir: "{app}"; DestName: "app_icon_v2.ico"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\松匣"; Filename: "{app}\Songxia.exe"
-Name: "{autodesktop}\松匣"; Filename: "{app}\Songxia.exe"; Tasks: desktopicon
+Name: "{group}\松匣"; Filename: "{app}\Songxia.exe"; IconFilename: "{app}\app_icon_v2.ico"
+Name: "{autodesktop}\松匣"; Filename: "{app}\Songxia.exe"; IconFilename: "{app}\app_icon_v2.ico"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\Songxia.exe"; Description: "立即启动松匣"; Flags: nowait postinstall skipifsilent
@@ -99,6 +100,10 @@ begin
              '详细原因已写入日志：' + LogPath + #13#10 +
              '请确认系统为 Windows 11 24H2 (Build 26100.6725+) 后再重试。', mbInformation, MB_OK);
     end;
+
+    // Force Windows to drop the stale cached icon for the desktop shortcut.
+    Exec(ExpandConstant('{sys}\ie4uinit.exe'), '-ClearIconCache', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Exec(ExpandConstant('{sys}\ie4uinit.exe'), '-show', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   end;
 end;
 
