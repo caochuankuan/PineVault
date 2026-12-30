@@ -13,15 +13,17 @@
 
 namespace pinevault::autotype {
 
-// Native foreground selection popup for Auto-Type (Windows counterpart of the
-// macOS AutoTypePickerController NSPanel). Shows matching entries first, lets
-// the user search / unlock / refresh, and only types after an explicit pick.
+// Native foreground selection popup for Auto-Type. Borderless rounded card
+// window with owner-drawn chrome, search box, buttons and item rows. Entries
+// matching the current browser domain or window title are sorted to the top
+// and tagged with a solid "当前匹配" badge; only an explicit pick types.
 class AutoTypePicker {
  public:
   struct Item {
     std::wstring id;
     std::wstring title;
     std::wstring username;
+    std::vector<std::wstring> urls;
   };
 
   using PickCallback =
@@ -52,7 +54,10 @@ class AutoTypePicker {
   void Unlock();
   void PickIndex(int index);
   void PickCurrentOrFirst();
+  void PaintChrome(HDC hdc, HWND hwnd);
   void DrawListItem(DRAWITEMSTRUCT* dis);
+  void DrawButton(DRAWITEMSTRUCT* dis, HWND hwnd);
+  void SetStatusText(const std::wstring& text);
   bool IsMatchItem(const Item& item) const;
 
   flutter::MethodChannel<flutter::EncodableValue>* channel_;
@@ -62,13 +67,13 @@ class AutoTypePicker {
   HWND owner_hwnd_ = nullptr;
   HWND target_hwnd_ = nullptr;
   HWND search_edit_ = nullptr;
-  HWND context_label_ = nullptr;
-  HWND status_label_ = nullptr;
   HWND unlock_btn_ = nullptr;
   HWND refresh_btn_ = nullptr;
   HWND fill_btn_ = nullptr;
+  HWND close_btn_ = nullptr;
   HWND list_box_ = nullptr;
   HFONT font_ = nullptr;
+  HFONT header_font_ = nullptr;
   HFONT title_font_ = nullptr;
   HFONT sub_font_ = nullptr;
   HFONT badge_font_ = nullptr;
@@ -78,7 +83,10 @@ class AutoTypePicker {
 
   bool totp_only_ = false;
   bool unlocked_ = false;
+  std::wstring context_text_;
+  std::wstring status_text_ = L"正在读取…";
   std::wstring front_context_;
+  std::wstring front_url_host_;
   std::vector<Item> all_items_;
   std::vector<Item> filtered_;
 };

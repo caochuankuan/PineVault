@@ -646,7 +646,12 @@ class AutofillRuntimeCoordinator {
       for (final item in _synchronousItems())
         if (item.type == VaultItemType.login &&
             (onlyTotp ? item.totp != null : item.password.isNotEmpty))
-          {'id': item.id, 'title': item.title, 'username': item.username},
+          {
+            'id': item.id,
+            'title': item.title,
+            'username': item.username,
+            'urls': item.urls,
+          },
     ];
     return {'unlocked': true, 'items': items};
   }

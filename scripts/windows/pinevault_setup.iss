@@ -39,11 +39,11 @@ Source: "{#ExtSourceDir}\*"; DestDir: "{app}\browser-extension"; Excludes: "test
 Source: "{#NativeHostDir}\pinevault-native-host.exe"; DestDir: "{app}\native-host"; Flags: ignoreversion
 Source: "{#MsixDir}\PineVault.WebAuthnPlugin_1.0.9.0_x64.msix"; DestDir: "{tmp}"; Flags: deleteafterinstall
 Source: "{#MsixDir}\PineVaultDev.cer"; DestDir: "{tmp}"; Flags: deleteafterinstall
-Source: "{#IconFile}"; DestDir: "{app}"; DestName: "app_icon_v2.ico"; Flags: ignoreversion
+Source: "{#IconFile}"; DestDir: "{app}"; DestName: "app_icon_v3.ico"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\松匣"; Filename: "{app}\Songxia.exe"; IconFilename: "{app}\app_icon_v2.ico"
-Name: "{autodesktop}\松匣"; Filename: "{app}\Songxia.exe"; IconFilename: "{app}\app_icon_v2.ico"; Tasks: desktopicon
+Name: "{group}\松匣"; Filename: "{app}\Songxia.exe"; IconFilename: "{app}\app_icon_v3.ico"
+Name: "{autodesktop}\松匣"; Filename: "{app}\Songxia.exe"; IconFilename: "{app}\app_icon_v3.ico"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\Songxia.exe"; Description: "立即启动松匣"; Flags: nowait postinstall skipifsilent
