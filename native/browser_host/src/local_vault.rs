@@ -48,7 +48,7 @@ impl LocalVault {
         #[cfg(windows)]
         let vault_path = {
             let appdata = std::env::var("APPDATA").unwrap_or_default();
-            PathBuf::from(appdata).join("松匣/松匣/PineVault/vault.pvlt")
+            PathBuf::from(appdata).join("Songxia/PineVault/vault.pvlt")
         };
         Self {
             vault: None,
