@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+    PineVault Runner 宿主 App entitlements（本地无签名 / 自签构建兜底）。
+
+    * com.apple.developer.authentication-services.autofill-credential-provider：
+      宿主与 AutoFill 扩展需同时声明，系统才会把本 App 列为自动填充来源。
+    * com.apple.security.application-groups：标识由构建变量 $(APP_GROUP_IDENTIFIER)
+      注入；默认值在工程 Build Settings 中占位为 group.app.pinevault.shared。
+      无有效 Team ID 的 ad-hoc / ldid 自签场景下，App Group 共享容器与跨进程
+      Keychain 实际可能不可用，代码侧已降级到私有 Application Support 目录。
+    * keychain-access-groups：宿主桥接代码未固定访问组（accessGroup 默认 nil），
+      故此处不声明；跨进程 Keychain 共享需在同一开发者 Team ID 下另行配置。
+-->
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.authentication-services.autofill-credential-provider</key>
+	<true/>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>$(APP_GROUP_IDENTIFIER)</string>
+	</array>
+</dict>
+</plist>

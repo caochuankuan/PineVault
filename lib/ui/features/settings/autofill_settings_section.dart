@@ -309,12 +309,15 @@ class _AutofillSettingsSectionState extends State<AutofillSettingsSection> {
           icon: _platformIcon(),
           child: _buildPlatformBody(theme),
         ),
-        const SizedBox(height: 16),
-        _SectionCard(
-          title: '浏览器扩展（Chrome / Edge / Firefox）',
-          icon: Icons.extension_outlined,
-          child: _buildBrowserExtensionBody(theme),
-        ),
+        if (_kind != AutofillPlatformKind.iOS &&
+            _kind != AutofillPlatformKind.android) ...[
+          const SizedBox(height: 16),
+          _SectionCard(
+            title: '浏览器扩展（Chrome / Edge / Firefox）',
+            icon: Icons.extension_outlined,
+            child: _buildBrowserExtensionBody(theme),
+          ),
+        ],
         const SizedBox(height: 16),
         _SectionCard(
           title: '剪贴板安全',

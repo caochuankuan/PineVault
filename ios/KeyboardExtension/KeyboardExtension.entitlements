@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- App Group 共享容器；标识由构建变量 $(APP_GROUP_IDENTIFIER) 注入，不硬编码 Team ID。
+	     仅用于读取主 App 写入的非敏感常用文本；本扩展不存储密码 / TOTP 密钥 / Passkey 私钥等机密。 -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>$(APP_GROUP_IDENTIFIER)</string>
+	</array>
+</dict>
+</plist>

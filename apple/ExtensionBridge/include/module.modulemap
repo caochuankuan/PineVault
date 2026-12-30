@@ -1,0 +1,8 @@
+// Swift Clang module map for the PineVault Rust C ABI.
+//
+// 被 `RustVaultCryptoBridge.swift` 以 `import PineVaultCoreC` 引入；
+// header 指向同目录下的 pinevault_core.h 副本。
+module PineVaultCoreC {
+    header "pinevault_core.h"
+    export *
+}

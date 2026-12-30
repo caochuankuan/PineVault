@@ -7,16 +7,29 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0BDC3169E0C998D7AAC97B65 /* ExtensionConfigurationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32E522D9E536DB8FD80E1C78 /* ExtensionConfigurationView.swift */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
+		20B63BD03F25C163B61CD7B5 /* KeyboardExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 8F534F37F5A4E8F30BC31E07 /* KeyboardExtension.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		31291B75D6A3A0B65424509F /* CredentialSelectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11A7A1F89105C54622006376 /* CredentialSelectionView.swift */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
+		711AC261EF82DA0C6C56AB2C /* RustVaultGlue.swift in Sources */ = {isa = PBXBuildFile; fileRef = D32AE50706807E72B8BD0D56 /* RustVaultGlue.swift */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
+		76B13398DCE3478A6323B208 /* AutoFillExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 350CD71DA31C4C92D58CDEF3 /* AutoFillExtension.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
+		7CE63B69D96AD6FA7F628DAF /* AutofillNativeBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BAE1755192C1FEED5EA0E1 /* AutofillNativeBridge.swift */; };
+		7CF2D7E0AFFD0C01F9E6DD68 /* AutoFillRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83826C109539A22EB32ACEE3 /* AutoFillRootView.swift */; };
 		87CF10AC89C12912BC699DDF /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 798EF936FF516BACDC55C18E /* Pods_RunnerTests.framework */; };
+		97B499BF290B7BD7007F3631 /* UnlockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D657423E4D192123E51AAFF /* UnlockView.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
+		A1DC56B53B441BB5406F005B /* IdentityStoreSynchronizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A897FC3DF632B0B540F571D /* IdentityStoreSynchronizer.swift */; };
+		D4FE73541699A420B97157B2 /* PasskeyCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E181BB555774CF95A39E378C /* PasskeyCoordinator.swift */; };
+		EC6053ADDA9BF6E095613A17 /* CredentialProviderViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D7570B5DF5BE5DCD98CB89F /* CredentialProviderViewController.swift */; };
+		EFEB834DC37F8C7EF1613939 /* OneTimeCodeIdentityPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02A8E1EF4E2F768C3A2F6D98 /* OneTimeCodeIdentityPlanner.swift */; };
 		F3AA28FAD9610529FCBF51CD /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1B9C757039D29457005A974C /* Pods_Runner.framework */; };
+		F9D328697049EC2590AD670E /* KeyboardViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5FE87F87BC230D68E733EBF /* KeyboardViewController.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -27,9 +40,35 @@
 			remoteGlobalIDString = 97C146ED1CF9000F007C117D;
 			remoteInfo = Runner;
 		};
+		6F7DFD75C07BDDFE6A72330A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 66A65BC676CD2F04395D9C99;
+			remoteInfo = KeyboardExtension;
+		};
+		EFE786E7C2BF51BF07DA88C6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7C5EBD6DB5DD237E072F3A21;
+			remoteInfo = AutoFillExtension;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		78EB175DF059C0B502348BC0 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				76B13398DCE3478A6323B208 /* AutoFillExtension.appex in Embed App Extensions */,
+				20B63BD03F25C163B61CD7B5 /* KeyboardExtension.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = NO;
+		};
 		9705A1C41CF9048500538489 /* Embed Frameworks */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -43,20 +82,29 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		02A8E1EF4E2F768C3A2F6D98 /* OneTimeCodeIdentityPlanner.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = OneTimeCodeIdentityPlanner.swift; path = Services/OneTimeCodeIdentityPlanner.swift; sourceTree = "<group>"; };
+		11A7A1F89105C54622006376 /* CredentialSelectionView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CredentialSelectionView.swift; path = Views/CredentialSelectionView.swift; sourceTree = "<group>"; };
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
 		1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GeneratedPluginRegistrant.m; sourceTree = "<group>"; };
 		1B9C757039D29457005A974C /* Pods_Runner.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Runner.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		32E522D9E536DB8FD80E1C78 /* ExtensionConfigurationView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ExtensionConfigurationView.swift; sourceTree = "<group>"; };
 		331C807B294A618700263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
 		331C8081294A63A400263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		344AC92E7A97FE0840011815 /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
+		350CD71DA31C4C92D58CDEF3 /* AutoFillExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AutoFillExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = AppFrameworkInfo.plist; path = Flutter/AppFrameworkInfo.plist; sourceTree = "<group>"; };
 		40D2FE9D644084336F1F0802 /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
+		5A897FC3DF632B0B540F571D /* IdentityStoreSynchronizer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = IdentityStoreSynchronizer.swift; sourceTree = "<group>"; };
+		6D657423E4D192123E51AAFF /* UnlockView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = UnlockView.swift; path = Views/UnlockView.swift; sourceTree = "<group>"; };
 		74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
 		74858FAE1ED2DC5600515810 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		798EF936FF516BACDC55C18E /* Pods_RunnerTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_RunnerTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
+		83826C109539A22EB32ACEE3 /* AutoFillRootView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AutoFillRootView.swift; path = Views/AutoFillRootView.swift; sourceTree = "<group>"; };
 		861A0911979F0BBFF859BA95 /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
+		8D7570B5DF5BE5DCD98CB89F /* CredentialProviderViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CredentialProviderViewController.swift; sourceTree = "<group>"; };
+		8F534F37F5A4E8F30BC31E07 /* KeyboardExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = KeyboardExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
 		9740EEB31CF90195004384FC /* Generated.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Generated.xcconfig; path = Flutter/Generated.xcconfig; sourceTree = "<group>"; };
 		97C146EE1CF9000F007C117D /* 松匣.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "松匣.app"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -67,9 +115,20 @@
 		9EFC5779A5FBF073BE2C48E9 /* Pods-RunnerTests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile.xcconfig"; sourceTree = "<group>"; };
 		B600C9E286391E91DE52A63B /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
 		B8777F5D8BA61C9B96288877 /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
+		C0BAE1755192C1FEED5EA0E1 /* AutofillNativeBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillNativeBridge.swift; sourceTree = "<group>"; };
+		D32AE50706807E72B8BD0D56 /* RustVaultGlue.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RustVaultGlue.swift; sourceTree = "<group>"; };
+		D5FE87F87BC230D68E733EBF /* KeyboardViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KeyboardViewController.swift; sourceTree = "<group>"; };
+		E181BB555774CF95A39E378C /* PasskeyCoordinator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PasskeyCoordinator.swift; path = Passkey/PasskeyCoordinator.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		7772A97D8297BAA98572E0EF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		85619C60C75624B255ED2C5E /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -83,6 +142,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				F3AA28FAD9610529FCBF51CD /* Pods_Runner.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E657E3DBA428CB3AE076029B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -111,6 +177,15 @@
 			path = RunnerTests;
 			sourceTree = "<group>";
 		};
+		7E73BEFC75CC1BCAE398B400 /* KeyboardExtension */ = {
+			isa = PBXGroup;
+			children = (
+				D5FE87F87BC230D68E733EBF /* KeyboardViewController.swift */,
+			);
+			name = KeyboardExtension;
+			path = KeyboardExtension;
+			sourceTree = "<group>";
+		};
 		9740EEB11CF90186004384FC /* Flutter */ = {
 			isa = PBXGroup;
 			children = (
@@ -131,6 +206,8 @@
 				331C8082294A63A400263BE5 /* RunnerTests */,
 				04E88F8CF1DDF046D56CA6FA /* Pods */,
 				E862D095097A8C45E3BC6068 /* Frameworks */,
+				ED14D8BD81681B02AB28EFD7 /* AutoFillExtension */,
+				7E73BEFC75CC1BCAE398B400 /* KeyboardExtension */,
 			);
 			sourceTree = "<group>";
 		};
@@ -139,6 +216,8 @@
 			children = (
 				97C146EE1CF9000F007C117D /* 松匣.app */,
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
+				350CD71DA31C4C92D58CDEF3 /* AutoFillExtension.appex */,
+				8F534F37F5A4E8F30BC31E07 /* KeyboardExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -155,6 +234,7 @@
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
+				C0BAE1755192C1FEED5EA0E1 /* AutofillNativeBridge.swift */,
 			);
 			path = Runner;
 			sourceTree = "<group>";
@@ -166,6 +246,23 @@
 				798EF936FF516BACDC55C18E /* Pods_RunnerTests.framework */,
 			);
 			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		ED14D8BD81681B02AB28EFD7 /* AutoFillExtension */ = {
+			isa = PBXGroup;
+			children = (
+				8D7570B5DF5BE5DCD98CB89F /* CredentialProviderViewController.swift */,
+				32E522D9E536DB8FD80E1C78 /* ExtensionConfigurationView.swift */,
+				5A897FC3DF632B0B540F571D /* IdentityStoreSynchronizer.swift */,
+				E181BB555774CF95A39E378C /* PasskeyCoordinator.swift */,
+				D32AE50706807E72B8BD0D56 /* RustVaultGlue.swift */,
+				02A8E1EF4E2F768C3A2F6D98 /* OneTimeCodeIdentityPlanner.swift */,
+				83826C109539A22EB32ACEE3 /* AutoFillRootView.swift */,
+				11A7A1F89105C54622006376 /* CredentialSelectionView.swift */,
+				6D657423E4D192123E51AAFF /* UnlockView.swift */,
+			);
+			name = AutoFillExtension;
+			path = AutoFillExtension;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -190,6 +287,41 @@
 			productReference = 331C8081294A63A400263BE5 /* RunnerTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		66A65BC676CD2F04395D9C99 /* KeyboardExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 33D0B89E96AD94345E10C07B /* Build configuration list for PBXNativeTarget "KeyboardExtension" */;
+			buildPhases = (
+				F517E54EDA2B4C1FA3EB2C8A /* Sources */,
+				4BC311259F88097E276E343C /* Resources */,
+				E657E3DBA428CB3AE076029B /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = KeyboardExtension;
+			productName = KeyboardExtension;
+			productReference = 8F534F37F5A4E8F30BC31E07 /* KeyboardExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		7C5EBD6DB5DD237E072F3A21 /* AutoFillExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8AE7255A83D506130488EAE5 /* Build configuration list for PBXNativeTarget "AutoFillExtension" */;
+			buildPhases = (
+				8D49D26D0AE794D9B173E440 /* Build PineVault Rust static library */,
+				4F854DFE0C8008B42A38750F /* Sources */,
+				66B9AEB1BCACBD0B59D82861 /* Resources */,
+				7772A97D8297BAA98572E0EF /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = AutoFillExtension;
+			productName = AutoFillExtension;
+			productReference = 350CD71DA31C4C92D58CDEF3 /* AutoFillExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		97C146ED1CF9000F007C117D /* Runner */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 97C147051CF9000F007C117D /* Build configuration list for PBXNativeTarget "Runner" */;
@@ -202,10 +334,13 @@
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
 				1FD128E4C562AE0089A2DCBA /* [CP] Embed Pods Frameworks */,
+				78EB175DF059C0B502348BC0 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				0E370789F6E78FE0A2E42611 /* PBXTargetDependency */,
+				7C35E29083E55514E456043D /* PBXTargetDependency */,
 			);
 			name = Runner;
 			productName = Runner;
@@ -247,12 +382,28 @@
 			targets = (
 				97C146ED1CF9000F007C117D /* Runner */,
 				331C8080294A63A400263BE5 /* RunnerTests */,
+				7C5EBD6DB5DD237E072F3A21 /* AutoFillExtension */,
+				66A65BC676CD2F04395D9C99 /* KeyboardExtension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		331C807F294A63A400263BE5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4BC311259F88097E276E343C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		66B9AEB1BCACBD0B59D82861 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -305,6 +456,26 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" embed_and_thin";
+		};
+		8D49D26D0AE794D9B173E440 /* Build PineVault Rust static library */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build PineVault Rust static library";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(SRCROOT)/../build/rust-apple/ios-device/libpinevault_core.a",
+				"$(SRCROOT)/../build/rust-apple/ios-sim/libpinevault_core.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -euo pipefail\nif [ \"$PLATFORM_NAME\" = \"iphonesimulator\" ]; then\n  RUST_PLATFORM=\"ios-sim\"\n  RUST_OUT=\"$SRCROOT/../build/rust-apple/ios-sim\"\nelse\n  RUST_PLATFORM=\"ios\"\n  RUST_OUT=\"$SRCROOT/../build/rust-apple/ios-device\"\nfi\nif [ -f \"$RUST_OUT/libpinevault_core.a\" ] && [ -f \"$RUST_OUT/Headers/module.modulemap\" ]; then\n  echo \"[rust] cached static library present: $RUST_OUT\"\nelse\n  bash \"$SRCROOT/../apple/ExtensionBridge/build_rust_staticlib.sh\" \\\n    --platform \"$RUST_PLATFORM\" --out \"$RUST_OUT\"\nfi\n";
 		};
 		9740EEB61CF901F6004384FC /* Run Script */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -376,6 +547,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		4F854DFE0C8008B42A38750F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EC6053ADDA9BF6E095613A17 /* CredentialProviderViewController.swift in Sources */,
+				0BDC3169E0C998D7AAC97B65 /* ExtensionConfigurationView.swift in Sources */,
+				A1DC56B53B441BB5406F005B /* IdentityStoreSynchronizer.swift in Sources */,
+				D4FE73541699A420B97157B2 /* PasskeyCoordinator.swift in Sources */,
+				711AC261EF82DA0C6C56AB2C /* RustVaultGlue.swift in Sources */,
+				EFEB834DC37F8C7EF1613939 /* OneTimeCodeIdentityPlanner.swift in Sources */,
+				7CF2D7E0AFFD0C01F9E6DD68 /* AutoFillRootView.swift in Sources */,
+				31291B75D6A3A0B65424509F /* CredentialSelectionView.swift in Sources */,
+				97B499BF290B7BD7007F3631 /* UnlockView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		97C146EA1CF9000F007C117D /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -383,16 +570,37 @@
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
+				7CE63B69D96AD6FA7F628DAF /* AutofillNativeBridge.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F517E54EDA2B4C1FA3EB2C8A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F9D328697049EC2590AD670E /* KeyboardViewController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		0E370789F6E78FE0A2E42611 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = AutoFillExtension;
+			target = 7C5EBD6DB5DD237E072F3A21 /* AutoFillExtension */;
+			targetProxy = EFE786E7C2BF51BF07DA88C6 /* PBXContainerItemProxy */;
+		};
 		331C8086294A63A400263BE5 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 97C146ED1CF9000F007C117D /* Runner */;
 			targetProxy = 331C8085294A63A400263BE5 /* PBXContainerItemProxy */;
+		};
+		7C35E29083E55514E456043D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = KeyboardExtension;
+			target = 66A65BC676CD2F04395D9C99 /* KeyboardExtension */;
+			targetProxy = 6F7DFD75C07BDDFE6A72330A /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -420,6 +628,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				APPLE_TEAM_ID = "";
+				APP_GROUP_IDENTIFIER = group.app.pinevault.shared;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++0x";
@@ -459,10 +669,10 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				KEYCHAIN_ACCESS_GROUP_IDENTIFIER = "";
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = iphoneos;
-				SUPPORTED_PLATFORMS = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALIDATE_PRODUCT = YES;
 			};
@@ -472,12 +682,17 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
 			buildSettings = {
+				APPLE_TEAM_ID = "";
+				APP_GROUP_IDENTIFIER = group.app.pinevault.shared;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
-				DEVELOPMENT_TEAM = PR57QM7QD6;
+				DEVELOPMENT_TEAM = "$(APPLE_TEAM_ID)";
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = Runner/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				KEYCHAIN_ACCESS_GROUP_IDENTIFIER = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -540,10 +755,110 @@
 			};
 			name = Profile;
 		};
+		36726F96F29C609C115F8649 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLE_TEAM_ID = "";
+				APP_GROUP_IDENTIFIER = group.app.pinevault.shared;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = KeyboardExtension/KeyboardExtension.entitlements;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "$(APPLE_TEAM_ID)";
+				EXECUTABLE_NAME = "$(TARGET_NAME)";
+				FLUTTER_BUILD_NAME = 1.0;
+				FLUTTER_BUILD_NUMBER = 1;
+				INFOPLIST_FILE = KeyboardExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				KEYCHAIN_ACCESS_GROUP_IDENTIFIER = "";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.pinevault.client.KeyboardExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		400E3C691FAFBE449E1DE051 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLE_TEAM_ID = "";
+				APP_GROUP_IDENTIFIER = group.app.pinevault.shared;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = KeyboardExtension/KeyboardExtension.entitlements;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "$(APPLE_TEAM_ID)";
+				EXECUTABLE_NAME = "$(TARGET_NAME)";
+				FLUTTER_BUILD_NAME = 1.0;
+				FLUTTER_BUILD_NUMBER = 1;
+				INFOPLIST_FILE = KeyboardExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				KEYCHAIN_ACCESS_GROUP_IDENTIFIER = "";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.pinevault.client.KeyboardExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		66904F96F08FA83420E5BF85 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLE_TEAM_ID = "";
+				APP_GROUP_IDENTIFIER = group.app.pinevault.shared;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = AutoFillExtension/AutoFillExtension.entitlements;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "$(APPLE_TEAM_ID)";
+				EXECUTABLE_NAME = "$(TARGET_NAME)";
+				FLUTTER_BUILD_NAME = 1.0;
+				FLUTTER_BUILD_NUMBER = 1;
+				"HEADER_SEARCH_PATHS[sdk=iphoneos*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/../build/rust-apple/ios-device/Headers",
+				);
+				"HEADER_SEARCH_PATHS[sdk=iphonesimulator*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/../build/rust-apple/ios-sim/Headers",
+				);
+				INFOPLIST_FILE = AutoFillExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				KEYCHAIN_ACCESS_GROUP_IDENTIFIER = "";
+				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/../build/rust-apple/ios-device",
+				);
+				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/../build/rust-apple/ios-sim",
+				);
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lpinevault_core",
+					"-framework",
+					Security,
+					"-framework",
+					SystemConfiguration,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.pinevault.client.AutoFillExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		97C147031CF9000F007C117D /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				APPLE_TEAM_ID = "";
+				APP_GROUP_IDENTIFIER = group.app.pinevault.shared;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++0x";
@@ -589,7 +904,8 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				KEYCHAIN_ACCESS_GROUP_IDENTIFIER = "";
 				MTL_ENABLE_DEBUG_INFO = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
@@ -601,6 +917,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				APPLE_TEAM_ID = "";
+				APP_GROUP_IDENTIFIER = group.app.pinevault.shared;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++0x";
@@ -640,10 +958,10 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				KEYCHAIN_ACCESS_GROUP_IDENTIFIER = "";
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = iphoneos;
-				SUPPORTED_PLATFORMS = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -655,12 +973,17 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 9740EEB21CF90195004384FC /* Debug.xcconfig */;
 			buildSettings = {
+				APPLE_TEAM_ID = "";
+				APP_GROUP_IDENTIFIER = group.app.pinevault.shared;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
-				DEVELOPMENT_TEAM = PR57QM7QD6;
+				DEVELOPMENT_TEAM = "$(APPLE_TEAM_ID)";
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = Runner/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				KEYCHAIN_ACCESS_GROUP_IDENTIFIER = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -678,12 +1001,17 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
 			buildSettings = {
+				APPLE_TEAM_ID = "";
+				APP_GROUP_IDENTIFIER = group.app.pinevault.shared;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
-				DEVELOPMENT_TEAM = PR57QM7QD6;
+				DEVELOPMENT_TEAM = "$(APPLE_TEAM_ID)";
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = Runner/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				KEYCHAIN_ACCESS_GROUP_IDENTIFIER = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -696,6 +1024,126 @@
 			};
 			name = Release;
 		};
+		C66573E857603FFC9C6019CB /* Profile */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLE_TEAM_ID = "";
+				APP_GROUP_IDENTIFIER = group.app.pinevault.shared;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = AutoFillExtension/AutoFillExtension.entitlements;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "$(APPLE_TEAM_ID)";
+				EXECUTABLE_NAME = "$(TARGET_NAME)";
+				FLUTTER_BUILD_NAME = 1.0;
+				FLUTTER_BUILD_NUMBER = 1;
+				"HEADER_SEARCH_PATHS[sdk=iphoneos*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/../build/rust-apple/ios-device/Headers",
+				);
+				"HEADER_SEARCH_PATHS[sdk=iphonesimulator*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/../build/rust-apple/ios-sim/Headers",
+				);
+				INFOPLIST_FILE = AutoFillExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				KEYCHAIN_ACCESS_GROUP_IDENTIFIER = "";
+				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/../build/rust-apple/ios-device",
+				);
+				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/../build/rust-apple/ios-sim",
+				);
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lpinevault_core",
+					"-framework",
+					Security,
+					"-framework",
+					SystemConfiguration,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.pinevault.client.AutoFillExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Profile;
+		};
+		CC82E088796694881FB84D9C /* Profile */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLE_TEAM_ID = "";
+				APP_GROUP_IDENTIFIER = group.app.pinevault.shared;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = KeyboardExtension/KeyboardExtension.entitlements;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "$(APPLE_TEAM_ID)";
+				EXECUTABLE_NAME = "$(TARGET_NAME)";
+				FLUTTER_BUILD_NAME = 1.0;
+				FLUTTER_BUILD_NUMBER = 1;
+				INFOPLIST_FILE = KeyboardExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				KEYCHAIN_ACCESS_GROUP_IDENTIFIER = "";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.pinevault.client.KeyboardExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Profile;
+		};
+		F8DFDE3F2CD29AEF5ABC9069 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLE_TEAM_ID = "";
+				APP_GROUP_IDENTIFIER = group.app.pinevault.shared;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = AutoFillExtension/AutoFillExtension.entitlements;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "$(APPLE_TEAM_ID)";
+				EXECUTABLE_NAME = "$(TARGET_NAME)";
+				FLUTTER_BUILD_NAME = 1.0;
+				FLUTTER_BUILD_NUMBER = 1;
+				"HEADER_SEARCH_PATHS[sdk=iphoneos*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/../build/rust-apple/ios-device/Headers",
+				);
+				"HEADER_SEARCH_PATHS[sdk=iphonesimulator*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/../build/rust-apple/ios-sim/Headers",
+				);
+				INFOPLIST_FILE = AutoFillExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				KEYCHAIN_ACCESS_GROUP_IDENTIFIER = "";
+				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/../build/rust-apple/ios-device",
+				);
+				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/../build/rust-apple/ios-sim",
+				);
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lpinevault_core",
+					"-framework",
+					Security,
+					"-framework",
+					SystemConfiguration,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.pinevault.client.AutoFillExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -705,6 +1153,26 @@
 				331C8088294A63A400263BE5 /* Debug */,
 				331C8089294A63A400263BE5 /* Release */,
 				331C808A294A63A400263BE5 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		33D0B89E96AD94345E10C07B /* Build configuration list for PBXNativeTarget "KeyboardExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				36726F96F29C609C115F8649 /* Debug */,
+				400E3C691FAFBE449E1DE051 /* Release */,
+				CC82E088796694881FB84D9C /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		8AE7255A83D506130488EAE5 /* Build configuration list for PBXNativeTarget "AutoFillExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				66904F96F08FA83420E5BF85 /* Debug */,
+				F8DFDE3F2CD29AEF5ABC9069 /* Release */,
+				C66573E857603FFC9C6019CB /* Profile */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
