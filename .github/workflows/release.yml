@@ -143,10 +143,24 @@ jobs:
       - name: Build iOS release without code signing
         run: flutter build ios --release --no-codesign
 
-      - name: Package unsigned iOS IPA
+      - name: Build AutoFill extension without code signing
+        working-directory: ios
         run: |
+          xcodebuild -workspace Runner.xcworkspace -scheme Runner \
+            -configuration Release -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO \
+            -derivedDataPath "$GITHUB_WORKSPACE/build/ios_derived" \
+            build
+
+      - name: Embed AutoFill extension and package unsigned iOS IPA
+        run: |
+          APPEX_DIR="$GITHUB_WORKSPACE/build/ios_derived/Build/Products/Release-iphoneos/AutoFillExtension.appex"
+          test -d "$APPEX_DIR"
+          mkdir -p "build/ios/iphoneos/松匣.app/PlugIns"
+          ditto "$APPEX_DIR" "build/ios/iphoneos/松匣.app/PlugIns/AutoFillExtension.appex"
+          test -f "build/ios/iphoneos/松匣.app/PlugIns/AutoFillExtension.appex/AutoFillExtension"
           mkdir -p ipa-stage/Payload
-          cp -R build/ios/iphoneos/松匣.app ipa-stage/Payload/
+          cp -R "build/ios/iphoneos/松匣.app" ipa-stage/Payload/
           cd ipa-stage
           zip -qry "../Songxia-iOS-${GITHUB_REF_NAME}.ipa" Payload
 
