@@ -265,6 +265,10 @@ async function handleSavePrompt(message, sender) {
     return buildLockedResponse();
   }
 
+  if (resp && resp.ok === false && resp.code === 'readonly') {
+    return { ok: true, data: { accepted: false, reason: 'readonly' } };
+  }
+
   const ok = !!(resp && resp.ok !== false);
   await notifyTab(sender.tab && sender.tab.id, {
     type: MSG_OUT.SAVE_FEEDBACK,

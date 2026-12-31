@@ -520,12 +520,7 @@
       var query = field.value || '';
       sendMessage(MSG.SEARCH, { url: location.href, query: query })
         .then(function (resp) {
-          if (!resp || resp.ok !== true) {
-            if (resp && resp.code === LOCKED_CODE) {
-              showToast(resp.error || LOCKED_FALLBACK_MESSAGE, 'warn');
-            }
-            return;
-          }
+          if (!resp || resp.ok !== true) return;
           var entries = resp.entries || (resp.data && resp.data.entries) || [];
           if (entries.length > 0) openMenu(entries, field.getBoundingClientRect());
           else closeMenu();

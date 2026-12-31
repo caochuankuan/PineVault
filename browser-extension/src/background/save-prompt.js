@@ -184,6 +184,10 @@ export async function handleSavePromptMessage(message, sender, deps) {
     return { ok: false, code: 'LOCKED', error: '松匣未解锁' };
   }
 
+  if (resp && resp.ok === false && resp.code === 'readonly') {
+    return { ok: true, data: { accepted: false, reason: 'readonly' } };
+  }
+
   const ok = !!(resp && resp.ok !== false);
   await notifySafe(deps, sender, {
     ok,
