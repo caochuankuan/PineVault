@@ -15,7 +15,8 @@ concurrency:
 jobs:
   build-macos:
     name: Build macOS
-    runs-on: macos-14
+    runs-on: macos-15
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,25 +28,31 @@ jobs:
           flutter-version: '3.41.9'
           cache: true
 
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Install packaging tools
+      - name: Install dependencies and build macOS release
         run: |
-          dart pub global activate fastforge 0.6.12
-          npm install --global appdmg@0.6.6
+          flutter pub get
+          flutter build macos --release
 
-      - name: Build macOS DMG
-        run: dart pub global run fastforge:main package --platform macos --targets dmg
-
-      - name: Rename macOS DMG
+      - name: Self-sign and bundle browser extension, Native Host and AutoType helper
         run: |
-          dmg_file=$(find dist -type f -name '*.dmg' -print -quit)
-          test -n "$dmg_file"
-          mv "$dmg_file" "Songxia-macOS-${GITHUB_REF_NAME}.dmg"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          APP="build/macos/Build/Products/Release/松匣.app"
+          test -d "$APP"
+          bash scripts/signing/macos_self_sign.sh --app "$APP" --sandbox false
+          test -f "$APP/Contents/Resources/browser-extension/manifest.json"
+          test -x "$APP/Contents/Resources/native-host/pinevault-native-host"
+          test -x "$APP/Contents/Helpers/PineVaultAutoTypeHelper"
+          codesign --verify "$APP"
 
-      - name: Package macOS app
-        run: ditto -c -k --sequesterRsrc --keepParent build/macos/Build/Products/Release/松匣.app Songxia-macOS-${GITHUB_REF_NAME}.zip
+      - name: Package macOS DMG and ZIP from self-signed app
+        run: |
+          APP="build/macos/Build/Products/Release/松匣.app"
+          rm -rf dmg-stage
+          mkdir -p dmg-stage
+          ditto "$APP" "dmg-stage/松匣.app"
+          ln -s /Applications dmg-stage/Applications
+          hdiutil create -volname "松匣" -srcfolder dmg-stage -ov -format UDZO "Songxia-macOS-${{ github.ref_name }}.dmg"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "Songxia-macOS-${{ github.ref_name }}.zip"
 
       - name: Upload macOS artifact
         uses: actions/upload-artifact@v4
@@ -58,7 +65,8 @@ jobs:
 
   build-windows:
     name: Build Windows
-    runs-on: windows-2022
+    runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -70,62 +78,145 @@ jobs:
           flutter-version: '3.41.9'
           cache: true
 
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Install Fastforge
-        run: dart pub global activate fastforge 0.6.12
-
-      - name: Install Inno Setup
+      - name: Check Windows SDK, CMake and WebAuthn headers
         shell: pwsh
         run: |
-          $installer = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.3.exe'
-          Invoke-WebRequest -Uri 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe' -OutFile $installer
-          $expectedHash = '9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732'
-          $actualHash = (Get-FileHash -Path $installer -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($actualHash -ne $expectedHash) {
-            throw "Inno Setup checksum mismatch: $actualHash"
-          }
-          Start-Process -FilePath $installer -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -Wait
-          $innoPath = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6'
-          if (-not (Test-Path (Join-Path $innoPath 'ISCC.exe'))) {
-            throw 'Inno Setup installation failed'
-          }
-          "INNO_SETUP_PATH=$innoPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Include" -Directory | Select-Object -ExpandProperty Name
+          $hdr = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Include" -Recurse -Filter "webauthnplugin.h" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($hdr) { Write-Host "Found webauthnplugin.h: $($hdr.FullName)" } else { Write-Host "webauthnplugin.h not found (fallback struct in source will be used)" }
 
-      - name: Build Windows installer
-        shell: pwsh
-        run: dart pub global run fastforge:main package --platform windows --targets exe
-
-      - name: Rename Windows installer
+      - name: Install dependencies and build Windows release app
         shell: pwsh
         run: |
-          $installers = @(Get-ChildItem -Path dist -Filter '*.exe' -Recurse)
-          if ($installers.Count -ne 1) {
-            throw "Expected one installer, found $($installers.Count)"
+          flutter pub get
+          $pkgConfig = Get-Content ".dart_tool\package_config.json" -Raw | ConvertFrom-Json
+          $sodiumUri = ($pkgConfig.packages | Where-Object { $_.name -eq "sodium_libs" }).rootUri
+          $sodiumWinDir = Join-Path ([System.Uri]::new($sodiumUri).LocalPath) "windows"
+          $url = (Get-Content (Join-Path $sodiumWinDir "libsodium\libsodium-1.0.20-windows.zip.url")).Trim()
+          $zipPath = Join-Path $sodiumWinDir "libsodium\libsodium-1.0.20-windows.zip"
+          curl.exe -sSL --retry 3 $url -o $zipPath
+          if ($LASTEXITCODE -ne 0) { throw "Failed to download libsodium zip" }
+          $libDir = Join-Path $sodiumWinDir "lib"
+          New-Item -ItemType Directory -Force -Path $libDir | Out-Null
+          tar -xf $zipPath -C $libDir
+          foreach ($cfg in @("Release", "Debug")) {
+            if (Test-Path "$libDir\$cfg\v143") {
+              Copy-Item "$libDir\$cfg\v143" "$libDir\$cfg\v145" -Recurse -Force
+            }
           }
-          Move-Item -Path $installers[0].FullName -Destination "Songxia-Windows-${env:GITHUB_REF_NAME}-Setup.exe"
+          flutter build windows --release
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "=== Re-running raw CMake INSTALL target to expose underlying error ==="
+            cmake --build build\windows\x64 --target INSTALL --config Release
+            throw "flutter build windows failed with exit $LASTEXITCODE"
+          }
+          $releaseDir = "build\windows\x64\runner\Release"
+          Rename-Item -Path "$releaseDir\pine_vault.exe" -NewName "Songxia.exe"
+          if (-not (Test-Path "$releaseDir\Songxia.exe")) { throw "Songxia.exe missing after rename" }
 
-      - name: Rename Windows executable
+      - name: Build WebAuthn plugin (EXE server and DLL)
         shell: pwsh
-        run: Rename-Item -Path build/windows/x64/runner/Release/pine_vault.exe -NewName "Songxia.exe"
+        run: |
+          cmake -S windows/plugins/webauthn_plugin -B build/webauthn-cmake -A x64 -DPV_BUILD_PLUGIN_TESTS=OFF
+          cmake --build build/webauthn-cmake --config Release
+          if (-not (Test-Path "build\webauthn-cmake\Release\pinevault_webauthn_server.exe")) {
+            throw "pinevault_webauthn_server.exe not found in build output"
+          }
 
-      - name: Package Windows app
+      - name: Generate plugin icons and self-signed cert, pack MSIX
         shell: pwsh
-        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "Songxia-Windows-${env:GITHUB_REF_NAME}.zip"
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $assetsDir = "build\webauthn-cmake\Release\Assets"
+          New-Item -ItemType Directory -Force -Path $assetsDir, "build\installer-assets" | Out-Null
+          $icons = @{
+            "StoreLogo.png" = @(50, 50)
+            "Square150x150Logo.png" = @(150, 150)
+            "Square44x44Logo.png" = @(44, 44)
+            "Wide310x150Logo.png" = @(310, 150)
+            "SmallTile.png" = @(71, 71)
+            "LargeTile.png" = @(310, 310)
+            "SplashScreen.png" = @(620, 300)
+          }
+          foreach ($name in $icons.Keys) {
+            $w = $icons[$name][0]
+            $h = $icons[$name][1]
+            $bmp = New-Object System.Drawing.Bitmap $w, $h
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.Clear([System.Drawing.Color]::FromArgb(27, 94, 69))
+            $g.Dispose()
+            $bmp.Save((Join-Path $assetsDir $name), [System.Drawing.Imaging.ImageFormat]::Png)
+            $bmp.Dispose()
+          }
 
-      - name: Upload Windows artifact
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=PineVaultDev" -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -NotAfter (Get-Date).AddYears(2)
+          Export-Certificate -Cert $cert -FilePath "$PWD\build\installer-assets\PineVaultDev.cer" -Force | Out-Null
+          "CERT_THUMBPRINT=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/windows/package_webauthn_plugin_msix.ps1 `
+            -BuildDir "$PWD\build\webauthn-cmake\Release" `
+            -OutDir "$PWD\build\installer-assets" `
+            -Version "1.0.10.0" `
+            -CertificateThumbprint $cert.Thumbprint
+          if ($LASTEXITCODE -ne 0) { throw "package_webauthn_plugin_msix.ps1 failed with exit $LASTEXITCODE" }
+          if (-not (Test-Path "build\installer-assets\PineVault.WebAuthnPlugin_1.0.10.0_x64.msix")) {
+            throw "Plugin MSIX not generated"
+          }
+
+      - name: Build Native Messaging host (Rust)
+        shell: pwsh
+        run: |
+          rustc --version
+          cargo build --release --manifest-path native/browser_host/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw "cargo build native host failed" }
+          if (-not (Test-Path "native\browser_host\target\release\pinevault-native-host.exe")) { throw "pinevault-native-host.exe not produced" }
+
+      - name: Build single Inno Setup exe installer (app + embedded plugin)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "${env:ProgramFiles}\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          }
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe not found" }
+
+          $env:PV_SOURCE_DIR = "$PWD\build\windows\x64\runner\Release"
+          $env:PV_PLUGIN_SERVER_DIR = "$PWD\build\webauthn-cmake\Release"
+          $env:PV_MSIX_DIR = "$PWD\build\installer-assets"
+          $env:PV_EXT_SOURCE_DIR = "$PWD\browser-extension"
+          $env:PV_NATIVE_HOST_DIR = "$PWD\native\browser_host\target\release"
+          $env:PV_OUT_DIR = "$PWD\build\installer-output"
+          $env:PV_ICON_FILE = "$PWD\windows\runner\resources\app_icon.ico"
+
+          & $iscc "scripts\windows\pinevault_setup.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit $LASTEXITCODE" }
+
+          $setupExe = "build\installer-output\Songxia-Windows-Setup.exe"
+          if (-not (Test-Path $setupExe)) { throw "Installer exe missing" }
+
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter "signtool.exe" |
+            Where-Object { $_.FullName -like "*\x64\signtool.exe" } |
+            Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+          if ($signtool) {
+            & $signtool sign /fd SHA256 /sha1 $env:CERT_THUMBPRINT $setupExe
+            if ($LASTEXITCODE -ne 0) { throw "Setup.exe signing failed" }
+          }
+
+          Copy-Item $setupExe "Songxia-Windows-${{ github.ref_name }}-Setup.exe" -Force
+
+      - name: Upload single installer artifact
         uses: actions/upload-artifact@v4
         with:
           name: Songxia-Windows-${{ github.ref_name }}
-          path: |
-            Songxia-Windows-${{ github.ref_name }}-Setup.exe
-            Songxia-Windows-${{ github.ref_name }}.zip
+          path: Songxia-Windows-${{ github.ref_name }}-Setup.exe
           if-no-files-found: error
 
   build-ios:
     name: Build iOS
-    runs-on: macos-14
+    runs-on: macos-15
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -162,7 +253,7 @@ jobs:
           mkdir -p ipa-stage/Payload
           cp -R "build/ios/iphoneos/松匣.app" ipa-stage/Payload/
           cd ipa-stage
-          zip -qry "../Songxia-iOS-${GITHUB_REF_NAME}.ipa" Payload
+          zip -qry "../Songxia-iOS-${{ github.ref_name }}.ipa" Payload
 
       - name: Upload iOS artifact
         uses: actions/upload-artifact@v4
@@ -174,6 +265,7 @@ jobs:
   build-android:
     name: Build Android
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -211,7 +303,7 @@ jobs:
         run: flutter build apk --release
 
       - name: Rename APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk "Songxia-Android-${GITHUB_REF_NAME}.apk"
+        run: cp build/app/outputs/flutter-apk/app-release.apk "Songxia-Android-${{ github.ref_name }}.apk"
 
       - name: Upload Android artifact
         uses: actions/upload-artifact@v4
@@ -239,7 +331,11 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           name: 松匣 ${{ github.ref_name }}
-          generate_release_notes: true
+          generate_release_notes: false
+          body: |
+            1. Windows macOS iOS支持自动填充（顺便告知Android之前已经支持）
+            2. Windows macOS支持浏览器插件
+            3. Android此版本开始release采用固定签名，前面安装的可能需要卸载重新安装（如果纯本地使用，先导出数据备份）
           prerelease: ${{ contains(github.ref_name, '-') }}
           fail_on_unmatched_files: true
           files: release-assets/**/*
