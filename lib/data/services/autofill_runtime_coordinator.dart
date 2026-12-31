@@ -256,6 +256,7 @@ class AutofillRuntimeCoordinator {
     this.onRequestDeviceUnlock,
     this.onExternalUnlockRequest,
     this.onPasswordUnlockRequest,
+    this.onMainWindowBecameVisible,
     this.onSaveCredential,
     this.vaultKeyProvider,
     this.vaultFileBase64Provider,
@@ -280,6 +281,9 @@ class AutofillRuntimeCoordinator {
 
   /// Windows 浮窗内直接输入主密码解锁：成功返回 true，失败返回 false。
   final Future<bool> Function(String password)? onPasswordUnlockRequest;
+
+  /// Windows 用户通过托盘 / 任务栏真正打开主窗口时触发（用于锁定时弹一次设备验证）。
+  final void Function()? onMainWindowBecameVisible;
 
   /// 浏览器扩展存密回调；为空时 IPC 存密返回失败。
   final FutureOr<bool> Function(IpcCredentialRecord record)? onSaveCredential;
@@ -628,6 +632,11 @@ class AutofillRuntimeCoordinator {
         await onRequestDeviceUnlock?.call();
       }
       return {'unlocked': isUnlocked()};
+    }
+
+    if (call.method == 'mainWindowBecameVisible') {
+      onMainWindowBecameVisible?.call();
+      return null;
     }
 
     // 非本协调器负责的方法：回空结果，原生侧按未实现处理。

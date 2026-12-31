@@ -78,6 +78,8 @@ class FlutterWindow : public Win32Window {
   void ShowTrayIcon();
   void RemoveTrayIcon();
   void RestoreMainWindow();
+  void NotifyMainWindowShown();
+  unsigned long long last_show_notify_ms_ = 0;
 
   void ShowAutoTypePicker(bool totp_only);
   void HandlePickerPick(const std::string& entry_id, HWND target_hwnd,

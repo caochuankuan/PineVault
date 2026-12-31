@@ -89,15 +89,18 @@ class _PineVaultAppState extends State<PineVaultApp>
     _backgroundedAt = null;
     _backgroundLockTimer?.cancel();
     _backgroundLockTimer = null;
+    final isWindows = defaultTargetPlatform == TargetPlatform.windows;
     if (_lockedForBackgroundTimeout) {
       _lockedForBackgroundTimeout = false;
-      widget.vaultViewModel.allowAutomaticDeviceUnlock();
+      if (!isWindows) {
+        widget.vaultViewModel.allowAutomaticDeviceUnlock();
+      }
       return;
     }
     if (backgroundedAt != null &&
         widget._now().difference(backgroundedAt) >= _backgroundLockDelay &&
         _isVaultOpen) {
-      widget.vaultViewModel.lock();
+      widget.vaultViewModel.lock(automaticDeviceUnlock: !isWindows);
     }
   }
 

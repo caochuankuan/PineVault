@@ -506,6 +506,16 @@ void FlutterWindow::RemoveTrayIcon() {
   tray_icon_added_ = false;
 }
 
+void FlutterWindow::NotifyMainWindowShown() {
+  if (!bridge_channel_) return;
+  const unsigned long long now = GetTickCount64();
+  if (now - last_show_notify_ms_ < 500) return;
+  last_show_notify_ms_ = now;
+  bridge_channel_->InvokeMethod(
+      "mainWindowBecameVisible",
+      std::make_unique<EncodableValue>(EncodableMap()));
+}
+
 void FlutterWindow::RestoreMainWindow() {
   HWND hwnd = main_hwnd_ != nullptr ? main_hwnd_ : GetHandle();
   if (hwnd == nullptr) return;
@@ -513,6 +523,7 @@ void FlutterWindow::RestoreMainWindow() {
   ShowWindow(hwnd, SW_SHOW);
   SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
   SetForegroundWindow(hwnd);
+  NotifyMainWindowShown();
 }
 
 void FlutterWindow::OnDestroy() {
@@ -687,6 +698,11 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     }
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
+      break;
+    case WM_SYSCOMMAND:
+      if ((wparam & 0xFFF0) == SC_RESTORE) {
+        NotifyMainWindowShown();
+      }
       break;
     case kMsgAutoTypeHotkey:
       WriteAutoTypeLog("MessageHandler got kMsgAutoTypeHotkey");

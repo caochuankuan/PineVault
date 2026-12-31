@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:sodium_libs/sodium_libs_sumo.dart';
@@ -102,6 +103,12 @@ class AppDependencies {
       onPasswordUnlockRequest: (password) async {
         await vaultViewModel.unlock(password);
         return vaultViewModel.state == VaultAppState.unlocked;
+      },
+      onMainWindowBecameVisible: () {
+        if (vaultViewModel.state == VaultAppState.locked &&
+            vaultViewModel.deviceUnlockEnabled) {
+          unawaited(vaultViewModel.unlockWithDevice());
+        }
       },
       vaultKeyProvider: () {
         final bytes = repository.exportSessionVaultKeyBytes();
