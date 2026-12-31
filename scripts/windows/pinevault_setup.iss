@@ -9,10 +9,10 @@
 [Setup]
 AppId=3D3E5C36-B965-4FBE-8712-8A7ADFCE25A8
 AppName=松匣
-AppVersion=1.0.9
+AppVersion=1.0.10
 AppPublisher=松匣
 AppPublisherURL=https://github.com/caochuankuan/PineVault
-VersionInfoVersion=1.0.9.0
+VersionInfoVersion=1.0.10.0
 DefaultDirName={autopf}\PineVault
 DefaultGroupName=松匣
 DisableProgramGroupPage=yes
@@ -37,7 +37,7 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 Source: "{#PluginServerDir}\pinevault_webauthn_server.exe"; DestDir: "{app}\webauthn"; Flags: ignoreversion
 Source: "{#ExtSourceDir}\*"; DestDir: "{app}\browser-extension"; Excludes: "tests\*,node_modules\*,.git*"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#NativeHostDir}\pinevault-native-host.exe"; DestDir: "{app}\native-host"; Flags: ignoreversion
-Source: "{#MsixDir}\PineVault.WebAuthnPlugin_1.0.9.0_x64.msix"; DestDir: "{tmp}"; Flags: deleteafterinstall
+Source: "{#MsixDir}\PineVault.WebAuthnPlugin_1.0.10.0_x64.msix"; DestDir: "{tmp}"; Flags: deleteafterinstall
 Source: "{#MsixDir}\PineVaultDev.cer"; DestDir: "{tmp}"; Flags: deleteafterinstall
 Source: "{#IconFile}"; DestDir: "{app}"; DestName: "app_icon_v3.ico"; Flags: ignoreversion
 
@@ -72,7 +72,7 @@ begin
       'try {' + #13#10 +
       '  Import-Certificate -FilePath "' + TmpDir + '\PineVaultDev.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null' + #13#10 +
       '  Write-Log "Imported self-signed cert to LocalMachine\TrustedPeople."' + #13#10 +
-      '  Add-AppxPackage -Path "' + TmpDir + '\PineVault.WebAuthnPlugin_1.0.9.0_x64.msix" -ForceApplicationShutdown' + #13#10 +
+      '  Add-AppxPackage -Path "' + TmpDir + '\PineVault.WebAuthnPlugin_1.0.10.0_x64.msix" -ForceApplicationShutdown' + #13#10 +
       '  Write-Log "Add-AppxPackage succeeded."' + #13#10 +
       '} catch {' + #13#10 +
       '  Write-Log ("Plugin MSIX install failed: " + $_.Exception.Message)' + #13#10 +

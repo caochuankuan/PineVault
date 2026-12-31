@@ -156,10 +156,10 @@ jobs:
           & powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/windows/package_webauthn_plugin_msix.ps1 `
             -BuildDir "$PWD\build\webauthn-cmake\Release" `
             -OutDir "$PWD\build\installer-assets" `
-            -Version "1.0.9.0" `
+            -Version "1.0.10.0" `
             -CertificateThumbprint $cert.Thumbprint
           if ($LASTEXITCODE -ne 0) { throw "package_webauthn_plugin_msix.ps1 failed with exit $LASTEXITCODE" }
-          if (-not (Test-Path "build\installer-assets\PineVault.WebAuthnPlugin_1.0.9.0_x64.msix")) {
+          if (-not (Test-Path "build\installer-assets\PineVault.WebAuthnPlugin_1.0.10.0_x64.msix")) {
             throw "Plugin MSIX not generated"
           }
 
